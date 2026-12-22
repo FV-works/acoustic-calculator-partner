@@ -132,7 +132,7 @@ function ProductDetailModal({ product, specs, onClose }) {
 }
 
 /* ── Product Card ── */
-function ProductCard({ product, qty, need, goal, onPick, onSetQty }) {
+function ProductCard({ product, qty, need, onSetQty }) {
   const [showSpecs, setShowSpecs] = useState(false);
   const isSelected = qty > 0;
   const specs = (window.PRODUCT_SPECS || {})[product.n] || {};
@@ -173,13 +173,16 @@ function ProductCard({ product, qty, need, goal, onPick, onSetQty }) {
             </svg>
             Specs
           </button>
-          {need === null && <span className="product-need none" title="Not enough on its own in this room">Combine</span>}
-          {need > 0 && (
-            <button type="button" className={`product-need ${qty >= need ? 'on' : ''}`} aria-pressed={qty >= need} onClick={() => onPick(need)}
-              aria-label={`${goal === 'ideal' ? 'For the ideal level' : 'Recommended for this room'}: ${need} ${displayName(product.n)}`} title={`Enough on its own for the ${goal === 'ideal' ? 'ideal' : 'recommended'} level`}>
-              {qty >= need ? '✓ ' : ''}{need}× <span>{goal === 'ideal' ? 'for ideal' : 'recommended'}</span>
-            </button>
-          )}
+          <div className="product-need">
+            {need.target === null && <span title="Not enough on its own in this room">Combine with others</span>}
+            {[['target', 'recommended'], ['ideal', 'ideal']].filter(([k]) => need[k] > 0).map(([k, label]) => (
+              <button type="button" key={k} className={k} aria-pressed={qty >= need[k]} onClick={() => onSetQty(need[k])}
+                aria-label={`${need[k]} ${displayName(product.n)} for the ${label} level`} title="Click to fill in this number">
+                <b>{need[k]}×</b> {label}{qty >= need[k] ? ' ✓' : ''}
+              </button>
+            ))}
+            {need.target !== null && need.ideal === null && <span title="Not enough on its own in this room">Combine for ideal</span>}
+          </div>
         </div>
       </div>
       {showSpecs && <ProductDetailModal product={product} specs={specs} onClose={() => setShowSpecs(false)} />}

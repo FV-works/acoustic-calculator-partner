@@ -148,8 +148,10 @@ function App() {
   const hasProducts = sp.length > 0;
   /* How many of each fixture this room needs on its own: 0 = none needed, null = not enough alone */
   const base = useMemo(() => A.calculate(room, [], use), [room, use]);
-  const goal = window.goalLevel(base);
-  const need = useMemo(() => Object.fromEntries(PP.map(p => [p.n, goal ? A.countToTarget(room, [], use, p, window.footprintOf(p), goal) : 0])), [room, use, goal]);
+  const need = useMemo(() => {
+    const count = (p, level) => A.countToTarget(room, [], use, p, window.footprintOf(p), level);
+    return Object.fromEntries(PP.map(p => [p.n, { target: count(p, 'target'), ideal: count(p, 'ideal') }]));
+  }, [room, use]);
   const count = sp.reduce((s, p) => s + p.q, 0);
   const rating = calc.rating;
   const lAb = A.speech(calc.fixtures), rAb = A.speech(calc.total);
@@ -198,13 +200,6 @@ function App() {
       return { ...prev, [name]: Math.min(v, 999) };
     });
   };
-
-  /* Choosing a recommendation replaces an earlier one, but never a selection the user made */
-  const pickAdvice = (name, n) => {
-    if (sp.every(p => p.q === (picked.current[p.n] || 0))) { picked.current = { [name]: n }; setQty({ [name]: n }); }
-    else setQtyFor(name, Math.max(n, qty[name] || 0));
-  };
-  const picked = useRef({});
 
   const [reportState, setReportState] = useState('idle');   // idle | busy | error
   const handleDownloadReport = async () => {
@@ -575,7 +570,7 @@ function App() {
             <div className="product-grid">
               {filtered.map(p => (
                 <ProductCard key={p.n} product={p} qty={qty[p.n] || 0}
-                  need={need[p.n]} goal={goal} onPick={n => pickAdvice(p.n, n)} onSetQty={v => setQtyFor(p.n, v)} />
+                  need={need[p.n]} onSetQty={v => setQtyFor(p.n, v)} />
               ))}
             </div>
             {filtered.length === 0 && (
@@ -598,7 +593,7 @@ function App() {
               {hasProducts && <div><small>After</small><div className="t-display" style={{ color: levelColor(rating) }}>{secs(calc.after)} s</div></div>}
               <div><small>Recommended</small><div className="t-display" style={{ color:'var(--ok)' }}>{secs(calc.target)} s</div></div>
             </div>
-            <FixtureAdvice base={base} room={room} use={use} pool={filtered} need={need} qty={qty} filtersActive={filtersActive || !!q} onPick={pickAdvice} />
+            {!hasProducts && <RoomStatus base={base} need={need} />}
             <SelectionStatus calc={calc} room={room} fixtures={sp} use={use} onAdd={(name, n) => setQtyFor(name, (qty[name] || 0) + n)} />
 
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:8 }}>
@@ -694,8 +689,8 @@ function App() {
 
             {!hasProducts && (
               <div style={{ marginBottom:20 }}>
-                <FixtureAdvice base={base} room={room} use={use} pool={PP.filter(p => !p.hidden)} need={need} qty={qty} onPick={pickAdvice} />
-                <button className="btn btn-primary btn-sm" onClick={prev}>See all fixtures</button>
+                <RoomStatus base={base} need={need} />
+                <button className="btn btn-primary btn-sm" onClick={prev}>Choose fixtures</button>
               </div>
             )}
 

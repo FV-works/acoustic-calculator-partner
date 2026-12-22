@@ -35,66 +35,27 @@ function headline(calc, roomType, hasProducts) {
   return `${change} ${goal}`;
 }
 
-/* What the room still needs: the recommended level first, then the ideal one, or nothing */
-const goalLevel = base => (base.after > base.target ? 'target' : base.after > base.ideal ? 'ideal' : null);
 const idealNote = calc => `The ideal value, from the DIN 18041 norm, is ${secs(calc.ideal)} s. More absorption brings you closer to it.`;
 
-/* Recommended for this room: always based on the room itself (steps 1 and 2), so it stays
- * the same while fixtures are being chosen. `need` = number per product, from the app. */
-function FixtureAdvice({ base, room, use, pool, need, qty, onPick, filtersActive }) {
-  const level = goalLevel(base), goal = level === 'ideal' ? base.ideal : base.target;
-  const picks = useMemo(() => {
-    if (!level) return [];
-    const ideal = Math.max(1, Math.round(base.floorArea / 9));
-    const pick = countFor => {
-      const best = {};
-      pool.filter(p => p.mt === 'Pendant').forEach(p => {
-        const n = countFor(p);
-        if (!n) return;
-        const after = A.speech(A.reverberation(base.vol, A.add(base.sum, A.placed(p.oct, n))));
-        const score = Math.abs(n - ideal) + p.rank + (/acoustic/i.test(p.n) ? 1 : 0);
-        if (!best[p.f] || score < best[p.f].score) best[p.f] = { p, n, after, score };
-      });
-      return Object.values(best);
-    };
-    const reach = pick(p => need[p.n]);
-    if (reach.length) return reach.sort((a, b) => a.score - b.score).slice(0, 3);
-    // Nothing reaches the level alone: show what a quarter of the ceiling achieves
-    return pick(p => Math.min(60, Math.floor(0.25 * base.floorArea / window.footprintOf(p))))
-      .sort((a, b) => a.after - b.after).slice(0, 3);
-  }, [base, pool, need, room, use]);
-
-  if (!level) return (
+/* What the empty room needs. The choice is up to the client: the numbers are on the fixture cards. */
+function RoomStatus({ base, need }) {
+  if (base.after <= base.ideal) return (
     <div className="advice-box ok compact"><b>✓ This room already meets the ideal level.</b><p>No extra absorption needed.</p></div>
   );
-  const reaches = picks.length > 0 && picks[0].after <= goal * 1.0001;
+  if (base.after <= base.target) return (
+    <div className="advice-box ok compact"><b>✓ Already at the recommended level</b><p>There is still room to improve. {idealNote(base)}</p></div>
+  );
+  const enough = Object.values(need).some(n => n.target);
   return (
     <div className="advice-box compact advice-list">
-      {level === 'ideal' ? (
-        <React.Fragment>
-          <b>✓ Already at the recommended level</b>
-          <p>There is still room to improve. {idealNote(base)}</p>
-          {reaches && <p>To reach the ideal level:</p>}
-        </React.Fragment>
-      ) : <b>Recommended for this room</b>}
-      {!reaches && level === 'target' && <p>Fixtures alone are not enough here. Combine them with an absorbing ceiling, wall or floor (step 2).</p>}
-      {picks.map(({ p, n, after }) => {
-        const on = (qty[p.n] || 0) >= n;
-        return (
-          <button type="button" key={p.n} className={`advice-pick ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => onPick(p.n, n)}>
-            <span>{n}× {window.displayName(p.n)}<small>{`Gives ${secs(after)} s`}</small></span>
-            <span>{on ? '✓' : 'Choose'}</span>
-          </button>
-        );
-      })}
-      {reaches && <p>Choose one, or mix.{filtersActive ? ' Based on your filter.' : ''}</p>}
+      <b>{enough ? 'Choose any fixture you like' : 'Fixtures alone are not enough here'}</b>
+      <p>{enough ? 'Each one shows how many you need for the recommended and the ideal level.' : 'Combine them with an absorbing ceiling, wall or floor (step 2).'}</p>
     </div>
   );
 }
 
 /* Where the current selection stands, with one step to get further */
 function SelectionStatus({ calc, room, fixtures, use, onAdd }) {
-  const baseReached = calc.before <= calc.target;   // then the advice box already explains it
   const reached = calc.after <= calc.target;
   const more = useMemo(() => (!fixtures.length || calc.after <= calc.target ? null
     : fixtures.map(f => ({ p: f, n: A.countToTarget(room, fixtures, use, f, window.footprintOf(f)) }))
@@ -104,7 +65,7 @@ function SelectionStatus({ calc, room, fixtures, use, onAdd }) {
   return (
     <div className={`advice-box compact ${reached ? 'ok' : 'warn'}`}>
       <b>{calc.after <= calc.ideal ? '✓ Ideal level reached' : reached ? '✓ Recommended level reached' : 'Not there yet'}</b>
-      {reached && calc.after > calc.ideal && !baseReached && <p>{idealNote(calc)}</p>}
+      {reached && calc.after > calc.ideal && <p>{idealNote(calc)}</p>}
       {more && (
         <button type="button" className="advice-pick" onClick={() => onAdd(more.p.n, more.n)}>
           <span>{more.n}× {window.displayName(more.p.n)} more<small>For the recommended level</small></span><span>Add</span>
@@ -239,4 +200,4 @@ function LiveMeter({ calc }) {
   );
 }
 
-Object.assign(window, { goalLevel, secs, goalText, idealText, levelColor, headline, Warnings, FixtureAdvice, SelectionStatus, MetricCards, FrequencyChart, AbsorptionDonut, absorptionSegments, LiveMeter, WARNINGS });
+Object.assign(window, { secs, goalText, idealText, levelColor, headline, Warnings, RoomStatus, SelectionStatus, MetricCards, FrequencyChart, AbsorptionDonut, absorptionSegments, LiveMeter, WARNINGS });
