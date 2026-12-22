@@ -1,0 +1,7 @@
+node_modules/
+.netlify
+.env
+.DS_Store
+# Made by npm run build
+app/app.js
+app/index.html

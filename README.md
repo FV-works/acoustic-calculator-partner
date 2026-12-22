@@ -1,0 +1,52 @@
+# Lumenear acoustic calculator, USA
+
+Shows how Lumenear fixtures shorten the reverberation time of a room, with a PDF report and a quote request.
+This edition uses **feet, inches and sabins**, US Letter reports and the full Lumenear collection. Hosted by Ledra Brands.
+
+![The calculator](preview.png)
+
+## Put it online
+
+**Option 1: Netlify (recommended).** Updates go live with one click.
+1. Click **Fork** at the top right to get your own private copy.
+2. In Netlify, choose "Import an existing project" and select your copy. The settings are already in `netlify.toml`.
+3. Turn on form detection and add an email notification for the form `quote`. Quote requests now arrive in your inbox.
+
+**Option 2: your own web server.**
+1. Open **Actions**, click the latest successful run and download **website**.
+2. Unzip it and upload the files to a folder on your server.
+3. Quote requests need a receiving address: see `quoteEndpoint` below.
+
+**On an existing page:** place it in an `<iframe>`. `ledrabrands.com` is already allowed; add other domains to `frame-ancestors` in `netlify.toml`.
+
+## Updates
+
+New fixtures, photos and improvements from Lumenear arrive in this repository automatically.
+In your own copy, click **Sync fork** to get them. Your settings in `config.json` stay as they are.
+
+## Settings: `config.json`
+
+This is the only file you may need to change.
+
+| Setting | Meaning |
+|---|---|
+| `email`, `website` | Contact details in the app and in the PDF |
+| `legalLine` | Company line at the bottom of the PDF |
+| `privacyUrl` | Privacy policy, linked below the quote form |
+| `quoteEndpoint` | Leave empty on Netlify. Elsewhere: a URL that accepts the quote request as a JSON POST. If you use the security header, add its domain to `connect-src` |
+| `defaultRoom` | Starting size in feet |
+
+To build it yourself you need [Node.js](https://nodejs.org) 22 or newer: `npm ci`, `npm run build`, `npm test`. The website is then in `app`.
+
+## Please check for the US market
+
+- Light output, dimming and lamp holders (E27) come from the European catalog. Tell Lumenear if US versions differ.
+- Target values follow the German standard DIN 18041:2016 (**Ideal**). **Recommended** is 20% above it and is Lumenear's own practical limit. These are not US requirements.
+
+## How it calculates
+
+- Sabine formula in six octave bands. The calculation is metric; only input and output are converted.
+- The headline figure is the average from 250 to 4000 Hz, weighted for speech (ANSI S3.5).
+- The result assumes ideal placement.
+
+The result is an estimate, not a formal assessment.

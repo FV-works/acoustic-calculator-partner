@@ -1,0 +1,21 @@
+{
+  "brand": "Lumenear",
+  "website": "lumenear.com",
+  "email": "info@lumenear.com",
+  "privacyUrl": "https://www.ledrabrands.com/ledra/privacy-policy/",
+  "legalLine": "Ledra Brands, 88 Maxwell, Irvine, CA 92618",
+  "logo": "img/lumenear-logo.png",
+  "logoInvert": true,
+  "units": "imperial",
+  "locale": "en-US",
+  "paper": "letter",
+  "defaultRoom": {
+    "length": 26,
+    "width": 20,
+    "height": 9
+  },
+  "quoteEndpoint": "",
+  "quoteLanguage": "en",
+  "storeKey": "lumenear_usa_v1",
+  "imageProxy": "/.netlify/functions/image-proxy?url="
+}
