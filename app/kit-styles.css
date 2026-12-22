@@ -87,9 +87,12 @@
 .product-need { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; font-size: 12px; color: var(--text-sec); }
 .product-need button {
   padding: 3px 0; min-height: 24px; background: none; border: 0; cursor: pointer;
-  font: 400 12px var(--font-ui); color: var(--text-sec); white-space: nowrap;
+  font: 400 13px var(--font-ui); color: var(--text-sec); white-space: nowrap;
 }
-.product-need b { font-weight: 700; font-size: 13px; }
+.product-need b { font-weight: 700; font-size: 16px; }
+/* Beside the text, so a chosen card keeps its height */
+.product-need button { position: relative; }
+.product-need i { position: absolute; right: -11px; font-style: normal; font-size: 10px; }
 .product-need .target { color: var(--ok); }
 .product-need .ideal b { color: var(--text); }
 .product-need button:hover { text-decoration: underline; text-underline-offset: 3px; }

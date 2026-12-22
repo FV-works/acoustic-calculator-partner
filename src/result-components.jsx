@@ -37,40 +37,80 @@ function headline(calc, roomType, hasProducts) {
 
 const idealNote = calc => `The ideal value, from the DIN 18041 norm, is ${secs(calc.ideal)} s. More absorption brings you closer to it.`;
 
-/* What the empty room needs. The choice is up to the client: the numbers are on the fixture cards. */
 const CEILING = 0.35;   // share of the ceiling that fixtures can reasonably cover
-const MaterialsLink = ({ onMaterials }) => <button type="button" className="link-btn" onClick={onMaterials}>Add absorbing materials</button>;
+/* A number of fixtures people would really hang in this room */
+const fitsRoom = (p, n, floorArea) => n > 0 && n * window.footprintOf(p) <= CEILING * floorArea && n <= Math.max(4, floorArea / 4);
 
-function RoomStatus({ base, need, products, onMaterials }) {
-  if (base.after <= base.ideal) return (
-    <div className="advice-box ok compact"><b>✓ This room already meets the ideal level.</b><p>No extra absorption needed.</p></div>
-  );
-  if (base.after <= base.target) return (
-    <div className="advice-box ok compact"><b>✓ Already at the recommended level</b><p>There is still room to improve. {idealNote(base)}</p></div>
-  );
-  const enough = products.some(p => need[p.n].target && need[p.n].target * window.footprintOf(p) <= CEILING * base.floorArea);
+/* Where the room stands: [level, title, text]. Never names a fixture: the choice is up to the client. */
+function statusOf(calc, hasProducts, need, products) {
+  const mix = 'an acoustic ceiling, wall panels or carpet';
+  if (hasProducts && calc.rating.key === 'dry') return ['warn', 'More than needed', 'Fewer fixtures are enough.'];
+  if (calc.after <= calc.ideal) return ['ok', hasProducts ? '✓ Ideal level reached' : '✓ Already at the ideal level', hasProducts ? '' : 'No extra absorption needed.'];
+  if (calc.after <= calc.target) return ['ok', hasProducts ? '✓ Recommended level reached' : '✓ Already at the recommended level', `There is still room to improve. ${idealNote(calc)}`];
+  if (hasProducts) return ['warn', 'Not at the recommended level yet', `Add fixtures, or combine them with ${mix}.`];
+  if (!products.some(p => need[p.n].target && need[p.n].target * window.footprintOf(p) <= CEILING * calc.floorArea)) return ['warn', 'Fixtures alone are not enough here', `Combine them with ${mix}.`];
+  return ['warn', 'This room echoes too long', 'Choose any fixture. Each one shows how many you need for both levels.'];
+}
+function RoomStatus({ base, need, products }) {
+  const [level, title, text] = statusOf(base, false, need, products);
+  return <div className={`advice-box ${level}`}><b>{title}</b>{text && <p>{text}</p>}</div>;
+}
+
+/* Big live result beside the fixtures: the time now, how far along, and what it means */
+function LivePanel({ calc, hasProducts, need, products }) {
+  const [level, title, text] = statusOf(calc, hasProducts, need, products);
+  const span = calc.before - calc.ideal, pos = t => Math.max(0, Math.min(100, (calc.before - t) / span * 100));
   return (
-    <div className="advice-box compact advice-list">
-      <b>{enough ? `Recommended: ${goalText(base)}` : 'Fixtures alone are not enough here'}</b>
-      <p>{enough ? `Ideal is ${secs(base.ideal)} s, from the DIN 18041 norm. Each fixture shows how many you need for both levels.` : 'Combine them with an acoustic ceiling, wall panels or carpet.'}</p>
-      {enough && <p>Fixtures also combine well with an acoustic ceiling, wall panels or carpet.</p>}
-      <MaterialsLink onMaterials={onMaterials} />
+    <div className={`live-panel ${level}`}>
+      <div className="lp-now">
+        <span className="t-display">{secs(calc.after)}</span>
+        <span>seconds<small>{hasProducts ? `with ${BRAND}` : 'in this room now'}</small></span>
+      </div>
+      {span > 0 && (
+        <div className="lp-track" aria-hidden="true">
+          <i style={{ width: `${pos(calc.after)}%` }}></i>
+          {calc.before > calc.target && <em style={{ left: `${pos(calc.target)}%` }}></em>}
+        </div>
+      )}
+      <div className="lp-marks">
+        <span>Before<b>{secs(calc.before)} s</b></span>
+        <span className="rec">Recommended<b>{secs(calc.target)} s</b></span>
+        <span>Ideal<b>{secs(calc.ideal)} s</b></span>
+      </div>
+      <h2>{title}</h2>
+      {text && <p>{text}</p>}
     </div>
   );
 }
 
-/* Where the current selection stands. Never names a fixture: the choice is up to the client. */
-function SelectionStatus({ calc, onMaterials }) {
-  const [level, title, text] = calc.rating.key === 'dry' ? ['warn', 'More than needed', 'Fewer fixtures are enough.']
-    : calc.after <= calc.ideal ? ['ok', '✓ Ideal level reached', '']
-    : calc.after <= calc.target ? ['ok', '✓ Recommended level reached', idealNote(calc)]
-    : ['warn', 'Not at the recommended level yet', `Recommended is ${goalText(calc)}, ideal is ${secs(calc.ideal)} s. Add fixtures, or combine them with an acoustic ceiling, wall panels or carpet.`];
-  const more = calc.after > calc.target;
+/* Wall panels do part of the work, so fewer fixtures are needed. Shows how much each amount saves. */
+function FewerFixtures({ base, room, use, products, added, onAdd, onUndo, onMaterials }) {
+  const options = useMemo(() => {
+    if (added || base.after <= base.target) return [];
+    const scale = base.floorArea / 1000 / products.length;
+    const unit = { oct: products.reduce((sum, p) => sum.map((v, i) => v + p.oct[i] * scale), [0, 0, 0, 0, 0, 0]) };
+    const count = extra => A.countToTarget(extra ? { ...room, extras: [...room.extras, A.scale(window.EXTRAS.panel, extra)] } : room, [], use, unit, 0);
+    const now = count(0), step = U.imperial ? 50 : 5;
+    if (!now) return [];
+    const size = Math.max(step, Math.round(U.toArea(base.floorArea) * 0.2 / step) * step);
+    // At most half of the walls, and only when it makes a real difference
+    return [size, size * 2].filter(v => U.fromArea(v) <= (room.l + room.w) * room.h).map(v => ({ v, less: Math.round((1 - (count(U.fromArea(v)) ?? now) / now) * 100) })).filter(o => o.less >= 15);
+  }, [base, room, use, added]);
+  if (!options.length && !added) return null;
   return (
-    <div className={`advice-box compact ${level}`}>
-      <b>{title}</b>
-      {text && <p>{text}</p>}
-      {more && <MaterialsLink onMaterials={onMaterials} />}
+    <div className="fewer">
+      <h2>{added ? `${added} ${U.area} wall panels added` : 'Want fewer fixtures?'}</h2>
+      <p>{added ? 'The numbers on the fixtures are updated.' : 'Wall panels do part of the work.'}{' '}
+        {added > 0 && <button type="button" className="link-btn" onClick={onUndo}>Undo</button>}</p>
+      {options.length > 0 && <div className="fewer-options">
+        {options.map(o => (
+          <button type="button" key={o.v} onClick={() => onAdd(o.v)}>
+            <b>+ {o.v} {U.area}</b> wall panels
+            <span>{o.less >= 100 ? 'No fixtures needed' : `${o.less}% fewer fixtures`}</span>
+          </button>
+        ))}
+      </div>}
+      <button type="button" className="link-btn" onClick={onMaterials}>Other materials</button>
     </div>
   );
 }
@@ -200,4 +240,4 @@ function LiveMeter({ calc }) {
   );
 }
 
-Object.assign(window, { secs, goalText, idealText, levelColor, headline, Warnings, RoomStatus, SelectionStatus, MetricCards, FrequencyChart, AbsorptionDonut, absorptionSegments, LiveMeter, WARNINGS });
+Object.assign(window, { secs, goalText, idealText, levelColor, headline, Warnings, RoomStatus, LivePanel, FewerFixtures, fitsRoom, MetricCards, FrequencyChart, AbsorptionDonut, absorptionSegments, LiveMeter, WARNINGS });

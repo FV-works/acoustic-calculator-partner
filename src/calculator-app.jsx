@@ -109,6 +109,9 @@ function App() {
   const [fu, setFu]   = useState(saved.fu);
   const [w4, setW4]   = useState(saved.w4);     // four finishes, or null when all walls are the same
   const [ex, setEx]   = useState(saved.ex || {});
+  /* Wall panels added from the fixtures step, on top of what was entered in step 2 */
+  const [added, setAdded] = useState(0);
+  const addPanels = v => { setAdded(a => Math.max(0, a + v)); setEx(prev => ({ ...prev, pn: Math.max(0, (prev.pn || 0) + v) })); };
   const [qty, setQty] = useState(saved.qty || {});
   const [fam, setFam]       = useState('All');
   const [search, setSearch] = useState('');
@@ -116,7 +119,7 @@ function App() {
   const [eqRange, setEqRange] = useState(window.EQ_BOUNDS);
   const [cctSel, setCctSel] = useState([]);
   const [dimSel, setDimSel] = useState([]);
-  const [sortBy, setSortBy] = useState('catalog');
+  const [sortBy, setSortBy] = useState('fewest');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [announce, setAnnounce] = useState('');
 
@@ -184,7 +187,7 @@ function App() {
     if (!p) return;
     if (p.fl) setFm(p.fl); if (p.wl) setWm(p.wl);
     if (p.cl) setCm(p.cl); if (p.fu) setFu(p.fu);
-    setEx({}); setW4(fourWalls(p.wl, p.extra || []));
+    setEx({}); setAdded(0); setW4(fourWalls(p.wl, p.extra || []));
   };
   const setAllWalls = k => { setWm(k); if (w4) setW4(Array(4).fill(k)); };
   const toggleWalls = () => { if (w4) { setWm(mostCommon(w4)); setW4(null); } else setW4(Array(4).fill(wm)); };
@@ -293,6 +296,11 @@ function App() {
     .filter(x => !x.hidden && (fam === 'All' || x.f === fam) && (!q || x.n.toLowerCase().includes(q))
       && matchesLm(x) && matchesEq(x) && matchesCct(x) && matchesDim(x))
     .sort((a, b) => {
+      if (sortBy === 'fewest') {
+        // First the numbers people would really hang in this room, fewest first
+        const n = p => need[p.n].target || need[p.n].ideal || 1e4, fit = p => (fitsRoom(p, n(p), base.floorArea) ? 0 : 1);
+        return base.after <= base.ideal ? 0 : fit(a) - fit(b) || n(a) - n(b);
+      }
       if (sortBy === 'eq-asc')  return a.eq - b.eq;
       if (sortBy === 'eq-desc') return b.eq - a.eq;
       if (sortBy === 'alpha')   return a.n.localeCompare(b.n);
@@ -505,7 +513,8 @@ function App() {
               </div>
               <div style={{ display:'flex', gap:8 }}>
                 <select className="field-select" value={sortBy} onChange={e => setSortBy(e.target.value)}
-                  style={{ maxWidth:150, fontSize:12 }} aria-label="Sort products">
+                  style={{ width:185, fontSize:12 }} aria-label="Sort products">
+                  <option value="fewest">Sort: fewest needed</option>
                   <option value="catalog">{say('Sort: catalogue', 'Sort: catalog')}</option>
                   <option value="eq-asc">Absorption ↑</option>
                   <option value="eq-desc">Absorption ↓</option>
@@ -618,13 +627,7 @@ function App() {
           {/* Sidebar */}
           <div className="split-sidebar">
             <div className="t-section-label">Live result</div>
-            <div className="live-pair">
-              <div><small>Before</small><div className="t-display" style={{ color:'#a9b6c8' }}>{secs(calc.before)} s</div></div>
-              {hasProducts && <div><small>After</small><div className="t-display" style={{ color: levelColor(rating) }}>{secs(calc.after)} s</div></div>}
-              <div><small>Recommended</small><div className="t-display" style={{ color:'var(--ok)' }}>{secs(calc.target)} s</div></div>
-            </div>
-            {!hasProducts && <RoomStatus base={base} need={need} products={PP} onMaterials={() => goTo(2)} />}
-            {hasProducts && <SelectionStatus calc={calc} onMaterials={() => goTo(2)} />}
+            <LivePanel calc={calc} hasProducts={hasProducts} need={need} products={PP} />
 
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:8 }}>
               <div className="t-section-label" style={{ margin:0 }}>Selected fixtures</div>
@@ -670,11 +673,12 @@ function App() {
                 </div>
               </div>
             ) : (
-              <div style={{ textAlign:'center', padding:'20px 12px', color:'var(--text-sec)', fontSize:12, lineHeight:1.6 }}>
+              <div style={{ padding:'8px 0 18px', color:'var(--text-sec)', fontSize:13, lineHeight:1.6 }}>
                 Select fixtures from the {say('catalogue', 'catalog')} using the + button.
               </div>
             )}
 
+            {(calc.after > calc.target || !hasProducts || added > 0) && <FewerFixtures base={base} room={room} use={use} products={PP} added={added} onAdd={v => addPanels(v)} onUndo={() => addPanels(-added)} onMaterials={() => goTo(2)} />}
             <div className="sidebar-actions">
               <button className="btn btn-primary" style={{ width:'100%', justifyContent:'center' }} onClick={next}>View result →</button>
               <button className="btn btn-ghost" style={{ width:'100%', justifyContent:'center', marginTop:6 }} onClick={prev}>← Back</button>
@@ -719,7 +723,7 @@ function App() {
 
             {!hasProducts && (
               <div style={{ marginBottom:20 }}>
-                <RoomStatus base={base} need={need} products={PP} onMaterials={() => goTo(2)} />
+                <RoomStatus base={base} need={need} products={PP} />
                 <button className="btn btn-primary btn-sm" onClick={prev}>Choose fixtures</button>
               </div>
             )}
