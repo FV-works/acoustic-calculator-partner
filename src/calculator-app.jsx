@@ -148,7 +148,8 @@ function App() {
   const hasProducts = sp.length > 0;
   /* How many of each fixture this room needs on its own: 0 = none needed, null = not enough alone */
   const base = useMemo(() => A.calculate(room, [], use), [room, use]);
-  const need = useMemo(() => Object.fromEntries(PP.map(p => [p.n, A.countToTarget(room, [], use, p, window.footprintOf(p))])), [room, use]);
+  const goal = window.goalLevel(base);
+  const need = useMemo(() => Object.fromEntries(PP.map(p => [p.n, goal ? A.countToTarget(room, [], use, p, window.footprintOf(p), goal) : 0])), [room, use, goal]);
   const count = sp.reduce((s, p) => s + p.q, 0);
   const rating = calc.rating;
   const lAb = A.speech(calc.fixtures), rAb = A.speech(calc.total);
@@ -574,7 +575,7 @@ function App() {
             <div className="product-grid">
               {filtered.map(p => (
                 <ProductCard key={p.n} product={p} qty={qty[p.n] || 0}
-                  need={need[p.n]} onPick={n => pickAdvice(p.n, n)} onSetQty={v => setQtyFor(p.n, v)} />
+                  need={need[p.n]} goal={goal} onPick={n => pickAdvice(p.n, n)} onSetQty={v => setQtyFor(p.n, v)} />
               ))}
             </div>
             {filtered.length === 0 && (

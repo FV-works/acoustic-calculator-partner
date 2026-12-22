@@ -132,7 +132,7 @@ function ProductDetailModal({ product, specs, onClose }) {
 }
 
 /* ── Product Card ── */
-function ProductCard({ product, qty, need, onPick, onSetQty }) {
+function ProductCard({ product, qty, need, goal, onPick, onSetQty }) {
   const [showSpecs, setShowSpecs] = useState(false);
   const isSelected = qty > 0;
   const specs = (window.PRODUCT_SPECS || {})[product.n] || {};
@@ -176,8 +176,8 @@ function ProductCard({ product, qty, need, onPick, onSetQty }) {
           {need === null && <span className="product-need none" title="Not enough on its own in this room">Combine</span>}
           {need > 0 && (
             <button type="button" className={`product-need ${qty >= need ? 'on' : ''}`} aria-pressed={qty >= need} onClick={() => onPick(need)}
-              aria-label={`Recommended for this room: ${need} ${displayName(product.n)}`} title="Enough on its own for the recommended level">
-              {qty >= need ? '✓ ' : ''}{need}× <span>recommended</span>
+              aria-label={`${goal === 'ideal' ? 'For the ideal level' : 'Recommended for this room'}: ${need} ${displayName(product.n)}`} title={`Enough on its own for the ${goal === 'ideal' ? 'ideal' : 'recommended'} level`}>
+              {qty >= need ? '✓ ' : ''}{need}× <span>{goal === 'ideal' ? 'for ideal' : 'recommended'}</span>
             </button>
           )}
         </div>

@@ -25,19 +25,26 @@ function headline(calc, roomType, hasProducts) {
   const name = roomType === 'Other' ? 'room' : roomType.toLowerCase();
   const room = `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name} of this size`;
   const goal = `The recommended value for ${room} is ${goalText(calc)}.`;
+  if (!hasProducts && calc.rating.key === 'ideal') return `Sound lingers for ${secs(calc.before)} s in this room. That is already the ideal level for ${room}.`;
+  if (!hasProducts && calc.rating.key === 'target') return `Sound lingers for ${secs(calc.before)} s in this room. That is already an acceptable level for ${room}. ${idealNote(calc)}`;
   if (!hasProducts) return `Sound lingers for ${secs(calc.before)} s in this room. ${goal}`;
   if (calc.rating.key === 'dry') return `Sound now fades in ${secs(calc.after)} s, which is shorter than needed. You could specify fewer fixtures.`;
   const change = `Sound fades in ${secs(calc.after)} s instead of ${secs(calc.before)} s.`;
   if (calc.rating.key === 'ideal') return `${change} That is the ideal level for ${room}.`;
-  if (calc.rating.key === 'target') return `${change} That is an acceptable level for ${room}. The ideal value is even lower, ${secs(calc.ideal)} s, and harder to reach in practice.`;
+  if (calc.rating.key === 'target') return `${change} That is an acceptable level for ${room}. The ideal value, from the DIN 18041 norm, is even lower: ${secs(calc.ideal)} s. That is harder to reach in practice.`;
   return `${change} ${goal}`;
 }
+
+/* What the room still needs: the recommended level first, then the ideal one, or nothing */
+const goalLevel = base => (base.after > base.target ? 'target' : base.after > base.ideal ? 'ideal' : null);
+const idealNote = calc => `The ideal value, from the DIN 18041 norm, is ${secs(calc.ideal)} s. More absorption brings you closer to it.`;
 
 /* Recommended for this room: always based on the room itself (steps 1 and 2), so it stays
  * the same while fixtures are being chosen. `need` = number per product, from the app. */
 function FixtureAdvice({ base, room, use, pool, need, qty, onPick, filtersActive }) {
+  const level = goalLevel(base), goal = level === 'ideal' ? base.ideal : base.target;
   const picks = useMemo(() => {
-    if (base.after <= base.target) return [];
+    if (!level) return [];
     const ideal = Math.max(1, Math.round(base.floorArea / 9));
     const pick = countFor => {
       const best = {};
@@ -57,14 +64,20 @@ function FixtureAdvice({ base, room, use, pool, need, qty, onPick, filtersActive
       .sort((a, b) => a.after - b.after).slice(0, 3);
   }, [base, pool, need, room, use]);
 
-  if (base.after <= base.target) return (
-    <div className="advice-box ok compact"><b>This room already meets the recommended level.</b></div>
+  if (!level) return (
+    <div className="advice-box ok compact"><b>✓ This room already meets the ideal level.</b><p>No extra absorption needed.</p></div>
   );
-  const reaches = picks.length > 0 && picks[0].after <= base.target;
+  const reaches = picks.length > 0 && picks[0].after <= goal * 1.0001;
   return (
     <div className="advice-box compact advice-list">
-      <b>Recommended for this room</b>
-      {!reaches && <p>Fixtures alone are not enough here. Combine them with an absorbing ceiling, wall or floor (step 2).</p>}
+      {level === 'ideal' ? (
+        <React.Fragment>
+          <b>✓ Already at the recommended level</b>
+          <p>There is still room to improve. {idealNote(base)}</p>
+          {reaches && <p>To reach the ideal level:</p>}
+        </React.Fragment>
+      ) : <b>Recommended for this room</b>}
+      {!reaches && level === 'target' && <p>Fixtures alone are not enough here. Combine them with an absorbing ceiling, wall or floor (step 2).</p>}
       {picks.map(({ p, n, after }) => {
         const on = (qty[p.n] || 0) >= n;
         return (
@@ -81,6 +94,7 @@ function FixtureAdvice({ base, room, use, pool, need, qty, onPick, filtersActive
 
 /* Where the current selection stands, with one step to get further */
 function SelectionStatus({ calc, room, fixtures, use, onAdd }) {
+  const baseReached = calc.before <= calc.target;   // then the advice box already explains it
   const reached = calc.after <= calc.target;
   const more = useMemo(() => (!fixtures.length || calc.after <= calc.target ? null
     : fixtures.map(f => ({ p: f, n: A.countToTarget(room, fixtures, use, f, window.footprintOf(f)) }))
@@ -89,7 +103,8 @@ function SelectionStatus({ calc, room, fixtures, use, onAdd }) {
   if (calc.rating.key === 'dry') return <div className="advice-box warn compact"><b>More than needed.</b> Fewer fixtures are enough.</div>;
   return (
     <div className={`advice-box compact ${reached ? 'ok' : 'warn'}`}>
-      <b>{reached ? '✓ Recommended level reached' : 'Not there yet'}</b>
+      <b>{calc.after <= calc.ideal ? '✓ Ideal level reached' : reached ? '✓ Recommended level reached' : 'Not there yet'}</b>
+      {reached && calc.after > calc.ideal && !baseReached && <p>{idealNote(calc)}</p>}
       {more && (
         <button type="button" className="advice-pick" onClick={() => onAdd(more.p.n, more.n)}>
           <span>{more.n}× {window.displayName(more.p.n)} more<small>For the recommended level</small></span><span>Add</span>
@@ -224,4 +239,4 @@ function LiveMeter({ calc }) {
   );
 }
 
-Object.assign(window, { secs, goalText, idealText, levelColor, headline, Warnings, FixtureAdvice, SelectionStatus, MetricCards, FrequencyChart, AbsorptionDonut, absorptionSegments, LiveMeter, WARNINGS });
+Object.assign(window, { goalLevel, secs, goalText, idealText, levelColor, headline, Warnings, FixtureAdvice, SelectionStatus, MetricCards, FrequencyChart, AbsorptionDonut, absorptionSegments, LiveMeter, WARNINGS });
