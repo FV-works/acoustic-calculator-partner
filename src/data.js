@@ -78,9 +78,8 @@ window.CEILING_MATERIALS = {
   "System ceiling (high absorption)":[.45, .80, .90, .93, .93, .90],  // I
 };
 
-/* m² absorption per m² of floor. Averages are project estimates (I). */
+/* m² absorption per m² of floor. A room is never empty: there is always some furniture. Averages are project estimates (I). */
 window.FURNISHING = {
-  "Empty / shell":                        [.002, .003, .004, .005, .006, .006],
   "Sparse, hard furniture":               [.008, .012, .016, .020, .024, .024],
   "Normal, mostly hard":                  [.020, .030, .040, .050, .060, .060],
   "Normal with upholstery":               [.032, .048, .064, .080, .096, .096],
@@ -90,7 +89,6 @@ window.FURNISHING = {
 
 /* What each furnishing level looks like, shown under the choice */
 window.FURNISHING_TEXT = {
-  "Empty / shell": "No furniture yet",
   "Sparse, hard furniture": "A few tables, counters or displays",
   "Normal, mostly hard": "Desks or tables, cabinets, hard or mesh chairs",
   "Normal with upholstery": "As above, with fabric chairs",
@@ -129,7 +127,7 @@ window.ROOM_PRESETS = {
   "Treatment room": { group:"Care, public", fl:"Linoleum / vinyl / LVT / rubber", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B3" },
   "Lobby / reception": { group:"Care, public", fl:"Hard floor (concrete, tiles, terrazzo, epoxy)", wl:"Plaster (gypsum, lime, clay)", extra:["Glass (facade or partition)", "Glass (facade or partition)"], cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B2" },
   "Atrium / public space": { group:"Care, public", fl:"Hard floor (concrete, tiles, terrazzo, epoxy)", wl:"Plaster (gypsum, lime, clay)", cl:"Gypsum ceiling (closed)", fu:"Sparse, hard furniture", use:"B2" },
-  "Other": { group:"Something else", fl:"Carpet tiles (office)", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal with upholstery", use:"B3" },
+  "Other": { group:"Something else", fl:"Carpet tiles (office)", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B3" },
 };
 
 /* American names, only when the locale is en-US */

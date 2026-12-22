@@ -14,6 +14,7 @@ const RENAMED = {
   'Plaster': 'Plaster (gypsum, lime, clay)', 'Glass': GLASS, 'Glass partition wall': GLASS,
   'Acoustic panels with cavity/absorber': 'Acoustic wall panels (cavity or absorber)',
   'Concrete / calcium silicate': 'Concrete / sand-lime brick',
+  'Empty / shell': 'Sparse, hard furniture',
   'Wood slat ceiling on felt': 'Wood slat ceiling (suspended + insulation)',
 };
 /* Loose items: key in the saved state, item in data.js, label, and whether it is entered as an area */
@@ -25,7 +26,7 @@ const EXTRA_ITEMS = [
 const fourWalls = (main, others) => (others.length ? [0, 1, 2, 3].map(i => others[i] || main) : null);
 const mostCommon = list => list.reduce((a, b) => (list.filter(x => x === b).length > list.filter(x => x === a).length ? b : a));
 function migrate(s) {
-  ['rt', 'fm', 'wm', 'wb', 'cm', 'cb'].forEach(k => { s[k] = RENAMED[s[k]] || s[k]; });
+  ['rt', 'fm', 'wm', 'wb', 'cm', 'cb', 'fu'].forEach(k => { s[k] = RENAMED[s[k]] || s[k]; });
   if (s.wm === 'Mostly glass (>50%)') Object.assign(s, { wm: 'Plaster (gypsum, lime, clay)', wb: GLASS, wp: 60 });
   else if (s.gl > 0) Object.assign(s, { wb: GLASS, wp: s.gl });
   if (Array.isArray(s.w4)) s.w4 = s.w4.map(k => RENAMED[k] || k);
