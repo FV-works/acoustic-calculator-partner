@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const load = units => {
-  const window = { CONFIG: { units } }, ctx = vm.createContext({ window });
+const load = (units, locale) => {
+  const window = { CONFIG: { units, locale } }, ctx = vm.createContext({ window });
   for (const f of ['units.js', 'acoustics.js', 'products.js', 'data.js', 'product-specs.js', 'product-filters.js']) {
     vm.runInContext(fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), ctx);
   }
@@ -43,6 +43,16 @@ test('advice: the count reaches the recommended level and one fewer does not', (
   const big = { n: 'X', oct: [1, 1.5, 3, 4, 4.5, 5] }, n = A.countToTarget(room, [], 'B3', big, 1);
   const t = q => A.calculate(room, [{ ...big, q }], 'B3');
   assert.ok(n > 1 && t(n).after <= t(n).target && t(n - 1).after > t(n - 1).target);
+});
+
+test('American names: every room type still finds its materials', () => {
+  const us = load('imperial', 'en-US');
+  assert.ok(us.WALL_MATERIALS['Drywall (standard)'] && us.ROOM_PRESETS['Cafeteria / break room']);
+  const names = ['FLOOR_MATERIALS', 'WALL_MATERIALS', 'CEILING_MATERIALS', 'ROOM_PRESETS'].flatMap(d => Object.keys(us[d]));
+  assert.ok(!names.some(n => /plasterboard|sand-lime|underlay|canteen|theatre/i.test(n)));
+  for (const [k, p] of Object.entries(us.ROOM_PRESETS)) {
+    assert.ok(us.FLOOR_MATERIALS[p.fl] && us.CEILING_MATERIALS[p.cl] && [p.wl, ...(p.extra || [])].every(w => us.WALL_MATERIALS[w]), k);
+  }
 });
 
 test('data is complete', () => {

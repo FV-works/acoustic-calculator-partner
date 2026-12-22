@@ -1,4 +1,4 @@
-/* Builds app/app.js and app/index.html from src/ and config.json.
+/* Builds app/config.js, app/app.js and app/index.html from src/ and config.json.
  *   node tools/build-app.mjs [--check] */
 import fs from 'node:fs';
 import { transformSync } from 'esbuild';
@@ -14,7 +14,9 @@ if (config.accentColor && !/^#[0-9a-f]{6}$/i.test(config.accentColor)) throw new
 const FILES = ['units.js', 'acoustics.js', 'products.js', 'data.js', 'product-specs.js', 'product-filters.js', 'report-pdf.js',
   'kit-components.jsx', 'ui-components.jsx', 'quote-flow.jsx', 'result-components.jsx', 'calculator-app.jsx']
   .filter(f => fs.existsSync(new URL('src/' + f, root)));      // product-specs.js is optional
-const code = `window.CONFIG=${JSON.stringify(config)};\n` + FILES.map(f =>
+// Separate file, so the settings can also be changed in a finished website
+const settings = `window.CONFIG = ${JSON.stringify(config, null, 2)};\n`;
+const code = FILES.map(f =>
   transformSync(`(() => {\n${read('src/' + f)}\n})();`, { loader: 'jsx', minify: true, target: 'es2020', charset: 'utf8' }).code).join('');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 // Netlify Forms reads the form fields from the HTML; the names are the headings in the mail
@@ -30,7 +32,7 @@ const forms = {
 config.accentHex = (config.accentColor || '#C8B89A').slice(1);
 const html = read('src/index.html').replace(/\{\{(\w+)\}\}/g, (_, k) => forms[k] || esc(config[k]));
 
-for (const [path, text] of [['app/app.js', code], ['app/index.html', html]]) {
+for (const [path, text] of [['app/config.js', settings], ['app/app.js', code], ['app/index.html', html]]) {
   const out = new URL(path, root);
   if (!process.argv.includes('--check')) fs.writeFileSync(out, text);
   else if (!fs.existsSync(out) || read(path) !== text) { console.error(`${path} is out of date: run npm run build`); process.exit(1); }

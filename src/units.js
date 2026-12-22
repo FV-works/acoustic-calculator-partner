@@ -10,6 +10,11 @@
   window.ACCENT_RGB = [1, 3, 5].map(i => parseInt(window.ACCENT.slice(i, i + 2), 16));
   const us = window.CONFIG.locale === 'en-US';
   window.say = (british, american) => (us ? american : british);
+  /* American names for materials and rooms; the British name stays the key in data.js */
+  const TERMS = [['Plasterboard', 'Drywall'], ['plasterboard', 'drywall'], ['Concrete / sand-lime brick', 'Concrete / calcium silicate brick'],
+    ['Fixed carpet', 'Wall-to-wall carpet'], ['carpet + underlay', 'carpet + pad'], ['Exposed timber', 'Exposed wood'], ['Canteen / work café', 'Cafeteria / break room'],
+    ['Shop / showroom', 'Store / showroom'], ['Theatre', 'Theater']];
+  window.term = s => (us && typeof s === 'string' ? TERMS.reduce((t, [a, b]) => t.replace(a, b), s) : s);
   window.Units = {
     imperial,
     len: imperial ? 'ft' : 'm', area: imperial ? 'ft²' : 'm²', vol: imperial ? 'ft³' : 'm³', abs: imperial ? 'sabins' : 'm²',

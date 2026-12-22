@@ -53,20 +53,23 @@ const STORE_KEY = window.CONFIG.storeKey || 'acoustic_calc_v1';
 
 const DEFAULTS = {
   step: 1, pn: '', client: '', l: U.fromLen(ROOM.length), w: U.fromLen(ROOM.width), h: U.fromLen(ROOM.height),
-  rt: 'Meeting room', fm: 'Carpet tiles (office)', wm: 'Plasterboard (standard)',
-  cm: 'Gypsum ceiling (closed)', fu: 'Normal, mostly hard', w4: null, ex: {}, qty: {},
+  rt: 'Meeting room', fm: 'Carpet tiles (office)', wm: window.term('Plasterboard (standard)'),
+  cm: 'Gypsum ceiling (closed)', fu: 'Normal, mostly hard', w4: null, ex: {}, qty: {}, added: 0,
 };
 
 function loadState() {
   try {
     const s = migrate({ ...DEFAULTS, ...JSON.parse(localStorage.getItem(STORE_KEY)) });
     // Ignore saved names that no longer exist in the catalogue or lists
+    ['rt', 'fm', 'wm', 'cm', 'fu'].forEach(k => { s[k] = window.term(s[k]); });
+    if (Array.isArray(s.w4)) s.w4 = s.w4.map(window.term);
     const known = (key, dict) => { if (!dict[s[key]]) s[key] = DEFAULTS[key]; };
     known('rt', window.ROOM_PRESETS); known('fm', window.FLOOR_MATERIALS); known('wm', window.WALL_MATERIALS);
     known('cm', window.CEILING_MATERIALS); known('fu', window.FURNISHING);
     if (!Array.isArray(s.w4) || s.w4.length !== 4 || !s.w4.every(k => window.WALL_MATERIALS[k])) s.w4 = null;
     const names = new Set(window.PRODUCTS.map(p => p.n));
     s.qty = Object.fromEntries(Object.entries(s.qty || {}).filter(([n, q]) => names.has(n) && q > 0));
+    ['l', 'w', 'h'].forEach(k => { if (!(s[k] > 0)) s[k] = DEFAULTS[k]; });
     s.step = Math.min(Math.max(s.step || 1, 1), 4);
     return s;
   } catch { return DEFAULTS; }
@@ -110,7 +113,7 @@ function App() {
   const [w4, setW4]   = useState(saved.w4);     // four finishes, or null when all walls are the same
   const [ex, setEx]   = useState(saved.ex || {});
   /* Wall panels added from the fixtures step, on top of what was entered in step 2 */
-  const [added, setAdded] = useState(0);
+  const [added, setAdded] = useState(Math.min(saved.added || 0, (saved.ex || {}).pn || 0));
   const addPanels = v => { setAdded(a => Math.max(0, a + v)); setEx(prev => ({ ...prev, pn: Math.max(0, (prev.pn || 0) + v) })); };
   const [qty, setQty] = useState(saved.qty || {});
   const [fam, setFam]       = useState('All');
@@ -120,6 +123,7 @@ function App() {
   const [cctSel, setCctSel] = useState([]);
   const [dimSel, setDimSel] = useState([]);
   const [sortBy, setSortBy] = useState('fewest');
+  const [shown, setShown] = useState(24);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [announce, setAnnounce] = useState('');
 
@@ -129,8 +133,8 @@ function App() {
 
   /* Autosave */
   useEffect(() => {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify({ step, pn, client, l, w, h, rt, fm, wm, cm, fu, w4, ex, qty })); } catch {}
-  }, [step, pn, client, l, w, h, rt, fm, wm, cm, fu, w4, ex, qty]);
+    try { localStorage.setItem(STORE_KEY, JSON.stringify({ step, pn, client, l, w, h, rt, fm, wm, cm, fu, w4, ex, qty, added })); } catch {}
+  }, [step, pn, client, l, w, h, rt, fm, wm, cm, fu, w4, ex, qty, added]);
 
   /* ── Calculation (see acoustics.js) ── */
   const use = window.ROOM_PRESETS[rt].use;
@@ -186,9 +190,13 @@ function App() {
 
   /* ── Helpers ── */
   const setPreset = (key) => {
+    const p = window.ROOM_PRESETS[key], old = window.ROOM_PRESETS[rt];
+    if (!p || key === rt) return;
     setRt(key);
-    const p = window.ROOM_PRESETS[key];
-    if (!p) return;
+    // Materials the user entered are only replaced when they agree
+    const own = fm !== old.fl || wm !== old.wl || cm !== old.cl || fu !== old.fu || Object.values(ex).some(v => v > 0)
+      || JSON.stringify(w4) !== JSON.stringify(fourWalls(old.wl, old.extra || []));
+    if (own && !window.confirm('Use typical materials for this room type? Choose Cancel to keep the materials you entered.')) return;
     if (p.fl) setFm(p.fl); if (p.wl) setWm(p.wl);
     if (p.cl) setCm(p.cl); if (p.fu) setFu(p.fu);
     setEx({}); setAdded(0); setW4(fourWalls(p.wl, p.extra || []));
@@ -383,22 +391,7 @@ function App() {
 
             <div className="t-section-label">Room</div>
             <h1 className="t-step-title" data-step-title tabIndex={-1}>Define your space</h1>
-            <p className="t-step-subtitle">Choose the room type and enter the dimensions. The calculation starts straight away.</p>
-
-            {/* Room type */}
-            <div style={{ marginTop:24 }}>
-              <div className="field-label" style={{ marginBottom:8 }}>Room type</div>
-              {[...new Set(Object.values(window.ROOM_PRESETS).map(p => p.group))].map(g => (
-                <div className="preset-row" role="group" aria-label={g} key={g}>
-                  <div className="preset-group">{g}</div>
-                  {Object.keys(window.ROOM_PRESETS).filter(k => window.ROOM_PRESETS[k].group === g).map(k => (
-                    <button type="button" key={k} className={`preset-card ${rt === k ? 'active' : ''}`}
-                      aria-pressed={rt === k} onClick={() => setPreset(k)}>{k}</button>
-                  ))}
-                </div>
-              ))}
-              <p className="help">Each type starts as a typical room without acoustic treatment. You can enter the real materials in the next step.</p>
-            </div>
+            <p className="t-step-subtitle">Enter the dimensions and choose the room type. The calculation starts straight away.</p>
 
             {/* Dimensions + IsoRoom */}
             <div className="dims-row">
@@ -426,6 +419,21 @@ function App() {
               <div className="iso-wrap" aria-hidden="true">
                 <IsoRoom l={U.toLen(l)} w={U.toLen(w)} h={U.toLen(h)} size={150} />
               </div>
+            </div>
+
+            {/* Room type */}
+            <div style={{ marginTop:4 }}>
+              <div className="field-label" style={{ marginBottom:8 }}>Room type</div>
+              {[...new Set(Object.values(window.ROOM_PRESETS).map(p => p.group))].map(g => (
+                <div className="preset-row" role="group" aria-label={g} key={g}>
+                  <div className="preset-group">{g}</div>
+                  {Object.keys(window.ROOM_PRESETS).filter(k => window.ROOM_PRESETS[k].group === g).map(k => (
+                    <button type="button" key={k} className={`preset-card ${rt === k ? 'active' : ''}`}
+                      aria-pressed={rt === k} onClick={() => setPreset(k)}>{k}</button>
+                  ))}
+                </div>
+              ))}
+              <p className="help">Each type starts as a typical room without acoustic treatment. You can enter the real materials in the next step.</p>
             </div>
 
             <div className="step-nav">
@@ -486,7 +494,7 @@ function App() {
                 <div className="field" key={k}>
                   <label className="field-label" htmlFor={`ex-${k}`}>{label} <span>{area ? U.area : 'pieces'}</span></label>
                   <input id={`ex-${k}`} className="field-input" type="number" min="0" max="5000" value={ex[k] || ''} placeholder="0"
-                    onChange={e => { const v = Math.min(5000, Math.max(0, Math.floor(Number(e.target.value) || 0))); setEx(prev => ({ ...prev, [k]: v })); }} />
+                    onChange={e => { const v = Math.min(5000, Math.max(0, Math.floor(Number(e.target.value) || 0))); setEx(prev => ({ ...prev, [k]: v })); if (k === 'pn') setAdded(0); }} />
                 </div>
               ))}
             </div>
@@ -611,11 +619,16 @@ function App() {
             </div>
 
             <div className="product-grid">
-              {filtered.map(p => (
+              {filtered.slice(0, shown).map(p => (
                 <ProductCard key={p.n} product={p} qty={qty[p.n] || 0}
                   need={left[p.n]} started={hasProducts} onSetQty={v => setQtyFor(p.n, v)} />
               ))}
             </div>
+            {filtered.length > shown && (
+              <div style={{ textAlign:'center', padding:'20px 0' }}>
+                <button type="button" className="btn btn-ghost" onClick={() => setShown(filtered.length)}>Show all {filtered.length} fixtures</button>
+              </div>
+            )}
             {filtered.length === 0 && (
               <div style={{ textAlign:'center', padding:40, color:'var(--text-sec)', fontSize:13 }}>
                 No products match{search ? ` “${search}”` : ''}{filtersActive ? ' with these filters' : ''}.{' '}

@@ -14,8 +14,10 @@ This edition uses **feet, inches and sabins**, US Letter reports and the full Lu
 
 **Option 2: your own web server.**
 1. Open **Actions**, click the latest successful run and download **website**.
-2. Unzip it and upload the files to a folder on your server.
-3. Quote requests and report downloads need a receiving address: see `quoteEndpoint` below.
+2. Unzip it and open `config.js`. Set `quoteEndpoint`, `email` and the other settings below.
+3. Upload the files to a folder on your server.
+
+Without `quoteEndpoint`, quote requests cannot be received here: visitors see an error message with your email address.
 
 **On an existing page:** place it in an `<iframe>`. `ledrabrands.com` is already allowed; add other domains to `frame-ancestors` in `netlify.toml`.
 
@@ -26,11 +28,11 @@ In your own copy, click **Sync fork** to get them. Your settings in `config.json
 
 ## Settings: `config.json`
 
-This is the only file you may need to change.
+This is the only file you may need to change. In a downloaded website the same settings are in `config.js`.
 
 | Setting | Meaning |
 |---|---|
-| `email`, `website` | Contact details in the app and in the PDF |
+| `email`, `website` | Contact details in the app and in the PDF. **Now set to Lumenear in the Netherlands: change `email` to your own address** |
 | `legalLine` | Company line at the bottom of the PDF |
 | `privacyUrl` | Privacy policy, linked below both forms. Check that it covers the email address asked for the report |
 | `quoteEndpoint` | Leave empty on Netlify. Elsewhere: a URL that accepts both as a JSON POST; `form` is `quote` or `report`. If you use the security header, add its domain to `connect-src` |
@@ -40,7 +42,8 @@ To build it yourself you need [Node.js](https://nodejs.org) 22 or newer: `npm ci
 
 ## Please check for the US market
 
-- Light output, dimming and lamp holders (E27) come from the European catalog. Tell Lumenear if US versions differ.
+- **Voltage:** the product pages and sheets describe European versions for 220-240 V.
+- Light output, dimming and lamp holders (E27) also come from the European catalog. Tell Lumenear which US values to use before you go live.
 - Target values follow the German standard DIN 18041:2016 (**Ideal**). **Recommended** is 20% above it and is Lumenear's own practical limit. These are not US requirements.
 
 ## How it calculates

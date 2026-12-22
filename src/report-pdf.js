@@ -39,7 +39,7 @@
   function setText(doc, c) { doc.setTextColor(c[0], c[1], c[2]); }
 
   function sanitizeFilename(s) {
-    return s.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+    return s.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').slice(0, 80).trim();
   }
 
   function loadImage(src) {
@@ -51,6 +51,23 @@
       img.src = src;
     });
   }
+
+  /* The built-in PDF fonts only know Western European letters. Names with other letters
+     (Polish, Hungarian, Greek, Cyrillic) use an embedded font, loaded only when needed. */
+  const WESTERN = /^[\x20-\x7e\xa0-\xff\u20ac\u2013\u2014\u2018\u2019\u201c\u201d\u2026]*$/;
+  async function loadNameFont(doc, texts) {
+    if (texts.every(t => WESTERN.test(t || ''))) return;
+    try {
+      const res = await fetch('fonts/inter-pdf.ttf');
+      if (!res.ok) return;
+      let bin = '';
+      new Uint8Array(await res.arrayBuffer()).forEach(b => { bin += String.fromCharCode(b); });
+      doc.addFileToVFS('inter-pdf.ttf', btoa(bin));
+      doc.addFont('inter-pdf.ttf', 'InterPDF', 'normal');
+      doc.addFont('inter-pdf.ttf', 'InterPDF', 'bold');
+    } catch (e) { /* the report still works without this font */ }
+  }
+  const nameFont = (doc, text, style) => doc.setFont(!WESTERN.test(text) && doc.getFontList().InterPDF ? 'InterPDF' : 'helvetica', style);
 
   // Cross-origin images (fixture photos) throw at addImage() time if the
   // host doesn't send CORS headers, even though they loaded fine as an
@@ -66,13 +83,13 @@
     // Left: project + client + date, then the tagline
     let leftY = MARGIN + 9;
     if (data.projectName) {
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(11); setText(doc, COLOR.text);
+      nameFont(doc, data.projectName, 'bold'); doc.setFontSize(11); setText(doc, COLOR.text);
       const [first, ...more] = doc.splitTextToSize(`Project: ${data.projectName}`, CONTENT_W - 130);
       doc.text(more.length ? `${first}...` : first, MARGIN, leftY);
       leftY += 12;
     }
     if (data.client) {
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); setText(doc, COLOR.textSec);
+      nameFont(doc, data.client, 'normal'); doc.setFontSize(9.5); setText(doc, COLOR.textSec);
       doc.text(doc.splitTextToSize(data.client, CONTENT_W - 130)[0], MARGIN, leftY);
       leftY += 11;
     }
@@ -194,7 +211,7 @@
   /* ── Reverberation per octave band: chart + table ── */
   function drawFrequency(doc, cur, data) {
     const { calc } = data, on = data.count > 0;
-    const H = 110, L = 62, W = CONTENT_W - L;
+    const H = LETTER ? 90 : 110, L = 62, W = CONTENT_W - L;
     sectionTitle(doc, cur, data, 'Reverberation time per frequency (seconds)', H + 80);
     const top = cur.y, max = Math.min(6, Math.max(...calc.t0, calc.target) * 1.1);
     const x = i => MARGIN + L + (i + 0.5) * W / 6;
@@ -370,7 +387,7 @@
 
     const cols = 3, gap = 14;
     const cardW = (CONTENT_W - gap * (cols - 1)) / cols;
-    const imgBoxH = 82, cardH = 160;
+    const imgBoxH = LETTER ? 66 : 82, cardH = imgBoxH + 78;
 
     const rowsCount = Math.ceil(data.fixtures.length / cols);
     for (let row = 0; row < rowsCount; row++) {
@@ -435,6 +452,7 @@
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: 'pt', format: LETTER ? 'letter' : 'a4' });
     const cur = { y: TOP_Y };
+    await loadNameFont(doc, [data.projectName, data.client]);
     const [logoImg, fixtureImgs] = await Promise.all([
       C.logo ? loadImage(C.logo) : null,
       Promise.all(data.fixtures.map(async f => (f.img && await loadImage(/^https:/.test(f.img) && C.imageProxy ? C.imageProxy + encodeURIComponent(f.img) : f.img))
@@ -446,7 +464,7 @@
     drawResult(doc, cur, data);
     drawFrequency(doc, cur, data);
 
-    sectionTitle(doc, cur, data, 'Where the sound is absorbed', 145);
+    sectionTitle(doc, cur, data, 'Where the sound is absorbed', 122);
     cur.y += drawAbsorptionSection(doc, MARGIN, cur.y, CONTENT_W, data) + 20;
 
     const { calc } = data;
@@ -467,7 +485,7 @@
     drawFixtureGrid(doc, cur, data);
 
     cur.y += 14;
-    sectionTitle(doc, cur, data, 'About this calculation', 150);
+    sectionTitle(doc, cur, data, 'About this calculation', 100);
     const notes = [
       'Reverberation time is how long sound lingers after the source stops. It is calculated with the Sabine formula in six octave bands. The ideal value follows DIN 18041:2016 and depends on the use and size of the room; for meeting rooms, classrooms and auditoriums it is the upper end of the tolerance range. The recommended value is 20% above it: ' + (`a practical limit set by ${BRAND}`) + ', not part of the norm.',
       'Room noise is derived from the added absorption, assuming sound spreads evenly. Background noise is not included.',

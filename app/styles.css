@@ -191,7 +191,7 @@ input[type="number"] { -moz-appearance: textfield; }
 .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .extras-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 14px; }
 .extras-row .field { margin: 0; }
-.extras-row .field-label span { font-weight: 400; opacity: .75; }
+.extras-row .field-label span { font-weight: 400; }
 .extras-head { padding-top: 18px; margin-bottom: 14px; border-top: 1px solid var(--border); }
 .extras-head h2 { font: 600 16px var(--font-ui); color: var(--text); margin: 0 0 4px; }
 .extras-head h2 span { font-weight: 400; font-size: 13px; color: var(--text-sec); margin-left: 6px; }
@@ -430,7 +430,7 @@ input[type="number"] { -moz-appearance: textfield; }
 a { color: var(--accent); }
 .help { font-size: 12px; color: var(--text-sec); line-height: 1.6; margin-bottom: 12px; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.dims-row { display: flex; gap: 20px; align-items: flex-start; margin-top: 4px; }
+.dims-row { display: flex; gap: 20px; align-items: flex-start; margin-top: 24px; }
 .dims-row > div:first-child { flex: 1; min-width: 0; }
 .catalog-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .only-narrow { display: none; }

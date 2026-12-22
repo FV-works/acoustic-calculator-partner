@@ -132,6 +132,16 @@ window.ROOM_PRESETS = {
   "Other": { group:"Something else", fl:"Carpet tiles (office)", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal with upholstery", use:"B3" },
 };
 
+/* American names, only when the locale is en-US */
+for (const d of ['FLOOR_MATERIALS', 'WALL_MATERIALS', 'CEILING_MATERIALS', 'ROOM_PRESETS']) {
+  window[d] = Object.fromEntries(Object.entries(window[d]).map(([k, v]) => [window.term(k), v]));
+}
+Object.values(window.ROOM_PRESETS).forEach(p => {
+  ['fl', 'wl', 'cl'].forEach(k => { p[k] = window.term(p[k]); });
+  if (p.extra) p.extra = p.extra.map(window.term);
+});
+Object.keys(window.FURNISHING_TEXT).forEach(k => { window.FURNISHING_TEXT[k] = window.term(window.FURNISHING_TEXT[k]); });
+
 /* Floor area one fixture occupies in plan (m²), for the fixture advice */
 window.footprintOf = function (p) {
   const nums = (p.dim || '').match(/\d+/g);

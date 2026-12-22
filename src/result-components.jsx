@@ -45,6 +45,7 @@ const fitsRoom = (p, n, floorArea) => n > 0 && n * window.footprintOf(p) <= CEIL
 function statusOf(calc, hasProducts, need, products) {
   const mix = 'an acoustic ceiling, wall panels or carpet';
   if (hasProducts && calc.rating.key === 'dry') return ['warn', 'More than needed', 'Fewer fixtures are enough.'];
+  if (calc.rating.key === 'dry') return ['ok', 'This room is already quiet', 'It absorbs more than needed, so no extra absorption is required.'];
   if (calc.after <= calc.ideal) return ['ok', hasProducts ? '✓ Ideal level reached' : '✓ Already at the ideal level', hasProducts ? '' : 'No extra absorption needed.'];
   if (calc.after <= calc.target) return ['ok', hasProducts ? '✓ Recommended level reached' : '✓ Already at the recommended level', `There is still room to improve. ${idealNote(calc)}`];
   if (hasProducts) return ['warn', 'Not at the recommended level yet', `Add fixtures, or combine them with ${mix}.`];

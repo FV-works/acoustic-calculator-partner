@@ -44,17 +44,35 @@ async function submitForm(form, payload) {
     ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form, ...data }) }
     : { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ 'form-name': form, ...data }).toString() });
   if (!res.ok) throw new Error('Form submission failed (' + res.status + ')');
+  // Without quoteEndpoint only Netlify can receive this. Another web server may answer 200 and drop it.
+  if (!own && !res.headers.get('x-nf-request-id')) throw new Error('No receiver: set quoteEndpoint in the configuration');
   return { ok: true };
 }
 const submitQuote = payload => submitForm('quote', payload);
 
-/* Tell us who downloaded which result. The same report is reported once, and a failure never blocks the download. */
+/* Tell us who downloaded which result. The same report is reported once, and a failure never blocks the download:
+ * it is tried again after a moment, and otherwise kept in this browser until the next visit. */
 const reported = new Set();
+const PENDING = `${window.CONFIG.storeKey || 'acoustic_calc_v1'}_reports`;
+const readPending = () => { try { return JSON.parse(localStorage.getItem(PENDING)) || []; } catch { return []; } };
+const writePending = list => { try { list.length ? localStorage.setItem(PENDING, JSON.stringify(list.slice(-5))) : localStorage.removeItem(PENDING); } catch {} };
+async function sendPending() {
+  const list = readPending();
+  for (const p of list) {
+    try { await submitForm('report', p); } catch (e) { return; }
+    writePending(readPending().filter(x => JSON.stringify(x) !== JSON.stringify(p)));
+  }
+}
+sendPending();
 async function submitReport(payload) {
   const key = JSON.stringify(payload);
   if (reported.has(key)) return;
   reported.add(key);
-  try { await submitForm('report', payload); } catch (e) { reported.delete(key); }
+  for (const wait of [0, 2000, 6000]) {
+    if (wait) await new Promise(r => setTimeout(r, wait));
+    try { await submitForm('report', payload); return; } catch (e) { /* try again */ }
+  }
+  writePending([...readPending(), payload]);
 }
 window.submitQuote = window.submitQuote || submitQuote;
 
