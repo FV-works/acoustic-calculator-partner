@@ -90,9 +90,7 @@
   font: 400 13px var(--font-ui); color: var(--text-sec); white-space: nowrap;
 }
 .product-need b { font-weight: 700; font-size: 16px; }
-/* Beside the text, so a chosen card keeps its height */
-.product-need button { position: relative; }
-.product-need i { position: absolute; right: -11px; font-style: normal; font-size: 10px; }
+.product-need .done { padding: 3px 0; min-height: 24px; font-size: 13px; color: var(--ok); }
 .product-need .target { color: var(--ok); }
 .product-need .ideal b { color: var(--text); }
 .product-need button:hover { text-decoration: underline; text-underline-offset: 3px; }

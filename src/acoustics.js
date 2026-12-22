@@ -90,9 +90,6 @@
   /* Early-to-late energy ratio for speech, ideal diffuse field, dB */
   const clarity = t => 10 * Math.log10(Math.exp(0.691 / t) - 1);
 
-  /* A familiar room with about the same reverberation time. Typical values, indicative. */
-  const FAMILIAR = [[0.5, 'Living room'], [0.7, 'Meeting room'], [0.95, 'Office'], [1.3, 'Restaurant'], [2, 'Stairwell'], [3.5, 'Sports hall'], [Infinity, 'Church']];
-  const soundsLike = t => FAMILIAR.find(([max]) => t < max)[1];
 
   function calculate(room, fixtures, use) {
     const r = roomAbsorption(room);
@@ -137,7 +134,10 @@
     return hi;
   }
 
-  const api = { BANDS, USES, AIR, add, scale, speech, PLACEMENT, placed, PRACTICAL, mixWalls, roomAbsorption, reverberation, target, range, rate, clarity, soundsLike, calculate, countToTarget };
+  /* How much more sound the room absorbs with the fixtures, in % */
+  const gain = calc => Math.round(speech(calc.fixtures) / speech(calc.total) * 100);   // total = room without fixtures
+
+  const api = { gain, BANDS, USES, AIR, add, scale, speech, PLACEMENT, placed, PRACTICAL, mixWalls, roomAbsorption, reverberation, target, range, rate, clarity, calculate, countToTarget };
   root.Acoustics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

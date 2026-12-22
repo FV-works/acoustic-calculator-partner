@@ -151,10 +151,14 @@ function App() {
   const hasProducts = sp.length > 0;
   /* How many of each fixture this room needs on its own: 0 = none needed, null = not enough alone */
   const base = useMemo(() => A.calculate(room, [], use), [room, use]);
-  const need = useMemo(() => {
-    const count = (p, level) => A.countToTarget(room, [], use, p, 0, level);
+  /* How many of each fixture for both levels. `need`: in the empty room, for the order of the list, so
+   * cards never jump while choosing. `left`: still needed on top of what is chosen, shown on the cards. */
+  const countAll = chosen => {
+    const count = (p, level) => A.countToTarget(room, chosen, use, p, 0, level);
     return Object.fromEntries(PP.map(p => [p.n, { target: count(p, 'target'), ideal: count(p, 'ideal') }]));
-  }, [room, use]);
+  };
+  const need = useMemo(() => countAll([]), [room, use]);
+  const left = useMemo(() => (hasProducts ? countAll(sp) : need), [need, sp]);
   const count = sp.reduce((s, p) => s + p.q, 0);
   const rating = calc.rating;
   const lAb = A.speech(calc.fixtures), rAb = A.speech(calc.total);
@@ -609,7 +613,7 @@ function App() {
             <div className="product-grid">
               {filtered.map(p => (
                 <ProductCard key={p.n} product={p} qty={qty[p.n] || 0}
-                  need={need[p.n]} onSetQty={v => setQtyFor(p.n, v)} />
+                  need={left[p.n]} started={hasProducts} onSetQty={v => setQtyFor(p.n, v)} />
               ))}
             </div>
             {filtered.length === 0 && (
@@ -678,7 +682,7 @@ function App() {
               </div>
             )}
 
-            {(calc.after > calc.target || !hasProducts || added > 0) && <FewerFixtures base={base} room={room} use={use} products={PP} added={added} onAdd={v => addPanels(v)} onUndo={() => addPanels(-added)} onMaterials={() => goTo(2)} />}
+            {(calc.after > calc.target || !hasProducts || added > 0) && <FewerFixtures calc={calc} fixtures={sp} room={room} use={use} products={PP} added={added} onAdd={v => addPanels(v)} onUndo={() => addPanels(-added)} onMaterials={() => goTo(2)} />}
             <div className="sidebar-actions">
               <button className="btn btn-primary" style={{ width:'100%', justifyContent:'center' }} onClick={next}>View result →</button>
               <button className="btn btn-ghost" style={{ width:'100%', justifyContent:'center', marginTop:6 }} onClick={prev}>← Back</button>
@@ -785,7 +789,7 @@ function App() {
             <details className="method">
               <summary>How we calculate this</summary>
               <p>We use the Sabine formula for six frequency bands from 125 to 4000 Hz. The headline figure is the average from 250 to 4000 Hz, weighted by how much each band adds to understanding speech (ANSI S3.5). Room and fixtures are treated the same way. The ideal value follows DIN 18041:2016 and depends on the use and size of the room; for meeting rooms, classrooms and auditoriums it is the upper end of the tolerance range. The recommended value is 20% above it: our own practical limit, not part of the norm.</p>
-              <p>Room noise is estimated from the added absorption, assuming sound spreads evenly. “Sounds like” names a familiar type of room with a similar reverberation time, based on typical values. Background noise is not included.</p>
+              <p>Room noise is estimated from the added absorption, assuming sound spreads evenly. Background noise is not included.</p>
               <p>This is an estimate. Room shape, placement and actual finishes can shift the result; a difference of around 20% is normal in practice. The result assumes ideal placement, above or close to where people talk.</p>
             </details>
 

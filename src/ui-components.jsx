@@ -132,7 +132,7 @@ function ProductDetailModal({ product, specs, onClose }) {
 }
 
 /* ── Product Card ── */
-function ProductCard({ product, qty, need, onSetQty }) {
+function ProductCard({ product, qty, need, started, onSetQty }) {
   const [showSpecs, setShowSpecs] = useState(false);
   const isSelected = qty > 0;
   const specs = (window.PRODUCT_SPECS || {})[product.n] || {};
@@ -174,11 +174,14 @@ function ProductCard({ product, qty, need, onSetQty }) {
             Specs
           </button>
           <div className="product-need">
-            {[['target', 'recommended'], ['ideal', 'ideal']].filter(([k]) => need[k] !== 0).map(([k, label]) => need[k] === null ? <span key={k}>&gt;999× {label}</span> : (
-              <button type="button" key={k} className={k} aria-pressed={qty >= need[k]} onClick={() => onSetQty(need[k])}
-                aria-label={`${need[k]} ${displayName(product.n)} for the ${label} level`} title="Click to fill in this number">
-                <b>{need[k]}×</b> {label}{qty >= need[k] && <i aria-hidden="true">✓</i>}
-              </button>
+            {(started || need.ideal !== 0) && [['target', 'recommended'], ['ideal', 'ideal']].map(([k, label]) => (
+              need[k] === 0 ? (started || k === 'target') && <span key={k} className="done">✓ {label}</span>
+                : need[k] === null ? <span key={k}>&gt;999× {label}</span> : (
+                  <button type="button" key={k} className={k} onClick={() => onSetQty(qty + need[k])} title="Click to add this number"
+                    aria-label={`Add ${need[k]} ${displayName(product.n)} for the ${label} level`}>
+                    <b>{started ? `+${need[k]}` : `${need[k]}×`}</b> {label}
+                  </button>
+                )
             ))}
           </div>
         </div>

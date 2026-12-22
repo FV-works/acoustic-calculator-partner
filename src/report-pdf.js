@@ -171,11 +171,10 @@
     cur.y += 50;
 
     const A = window.Acoustics;
-    const like0 = A.soundsLike(calc.before), like1 = A.soundsLike(calc.after);
     const tiles = [
       [on ? `-${Math.round(calc.reduction)}%` : '-', 'Reverberation'],
       [on ? `-${calc.levelDrop.toFixed(1)} dB` : '-', 'Room noise'],
-      [like0 !== like1 ? `${like0} to ${like1.toLowerCase()}` : like1, 'Sounds like'],
+      [on ? `+${A.gain(calc)}%` : U.fmtAbs(A.speech(calc.total), 0), 'Sound absorption'],
       [String(data.count), 'Fixtures'],
     ];
     const gap = 10, tileW = (CONTENT_W - gap * 3) / 4, tileH = 44;
@@ -471,7 +470,7 @@
     sectionTitle(doc, cur, data, 'About this calculation', 150);
     const notes = [
       'Reverberation time is how long sound lingers after the source stops. It is calculated with the Sabine formula in six octave bands. The ideal value follows DIN 18041:2016 and depends on the use and size of the room; for meeting rooms, classrooms and auditoriums it is the upper end of the tolerance range. The recommended value is 20% above it: ' + (`a practical limit set by ${BRAND}`) + ', not part of the norm.',
-      'Room noise is derived from the added absorption, assuming sound spreads evenly. "Sounds like" names a familiar type of room with a similar reverberation time, based on typical values. Background noise is not included.',
+      'Room noise is derived from the added absorption, assuming sound spreads evenly. Background noise is not included.',
       'A difference of around 20% between estimate and practice is normal. The result assumes ideal placement, above or close to where people talk.',
       ...(data.unknown ? ['One or more finishes are unknown. A hard surface was assumed for these.'] : []),
       ...data.warnings,

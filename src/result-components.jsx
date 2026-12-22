@@ -49,7 +49,7 @@ function statusOf(calc, hasProducts, need, products) {
   if (calc.after <= calc.target) return ['ok', hasProducts ? '✓ Recommended level reached' : '✓ Already at the recommended level', `There is still room to improve. ${idealNote(calc)}`];
   if (hasProducts) return ['warn', 'Not at the recommended level yet', `Add fixtures, or combine them with ${mix}.`];
   if (!products.some(p => need[p.n].target && need[p.n].target * window.footprintOf(p) <= CEILING * calc.floorArea)) return ['warn', 'Fixtures alone are not enough here', `Combine them with ${mix}.`];
-  return ['warn', 'This room echoes too long', 'Choose any fixture. Each one shows how many you need for both levels.'];
+  return ['warn', 'This room echoes too long', 'Choose any fixture. Each one shows how many you need, and updates as you choose.'];
 }
 function RoomStatus({ base, need, products }) {
   const [level, title, text] = statusOf(base, false, need, products);
@@ -84,18 +84,18 @@ function LivePanel({ calc, hasProducts, need, products }) {
 }
 
 /* Wall panels do part of the work, so fewer fixtures are needed. Shows how much each amount saves. */
-function FewerFixtures({ base, room, use, products, added, onAdd, onUndo, onMaterials }) {
+function FewerFixtures({ calc, fixtures, room, use, products, added, onAdd, onUndo, onMaterials }) {
   const options = useMemo(() => {
-    if (added || base.after <= base.target) return [];
-    const scale = base.floorArea / 1000 / products.length;
+    if (added || calc.after <= calc.target) return [];
+    const scale = calc.floorArea / 1000 / products.length;
     const unit = { oct: products.reduce((sum, p) => sum.map((v, i) => v + p.oct[i] * scale), [0, 0, 0, 0, 0, 0]) };
-    const count = extra => A.countToTarget(extra ? { ...room, extras: [...room.extras, A.scale(window.EXTRAS.panel, extra)] } : room, [], use, unit, 0);
+    const count = extra => A.countToTarget(extra ? { ...room, extras: [...room.extras, A.scale(window.EXTRAS.panel, extra)] } : room, fixtures, use, unit, 0);
     const now = count(0), step = U.imperial ? 50 : 5;
     if (!now) return [];
-    const size = Math.max(step, Math.round(U.toArea(base.floorArea) * 0.2 / step) * step);
+    const size = Math.max(step, Math.round(U.toArea(calc.floorArea) * 0.2 / step) * step);
     // At most half of the walls, and only when it makes a real difference
     return [size, size * 2].filter(v => U.fromArea(v) <= (room.l + room.w) * room.h).map(v => ({ v, less: Math.round((1 - (count(U.fromArea(v)) ?? now) / now) * 100) })).filter(o => o.less >= 15);
-  }, [base, room, use, added]);
+  }, [calc, added]);
   if (!options.length && !added) return null;
   return (
     <div className="fewer">
@@ -106,7 +106,7 @@ function FewerFixtures({ base, room, use, products, added, onAdd, onUndo, onMate
         {options.map(o => (
           <button type="button" key={o.v} onClick={() => onAdd(o.v)}>
             <b>+ {o.v} {U.area}</b> wall panels
-            <span>{o.less >= 100 ? 'No fixtures needed' : `${o.less}% fewer fixtures`}</span>
+            <span>{o.less >= 100 ? `No ${fixtures.length ? 'more ' : ''}fixtures needed` : `${o.less}% fewer ${fixtures.length ? 'to add' : 'fixtures'}`}</span>
           </button>
         ))}
       </div>}
@@ -117,12 +117,12 @@ function FewerFixtures({ base, room, use, products, added, onAdd, onUndo, onMate
 
 function MetricCards({ calc, hasProducts, count }) {
   const on = hasProducts;
-  const like0 = A.soundsLike(calc.before), like1 = A.soundsLike(calc.after);
+  const before = A.speech(calc.total), after = before + A.speech(calc.fixtures);
   const cards = [
     { value: on ? `−${Math.round(calc.reduction)}%` : '–', label: 'Reverberation', hint: on && !calc.audible ? 'Too small to hear' : 'Shorter echo in the room' },
     { value: on ? `−${s1(calc.levelDrop)}` : '–', unit: 'dB', label: 'Room noise', hint: 'Less build-up of voices' },
-    { value: like0 !== like1 ? `${like0} → ${like1}` : like1, small: true, label: 'Sounds like', hint: on && calc.c1 - calc.c0 >= 1 ? 'Easier to follow a conversation' : 'A familiar room with a similar echo' },
-    { value: String(count), label: 'Fixtures', hint: `${U.fmtAbs(A.speech(calc.fixtures))} absorption` },
+    { value: on ? `+${A.gain(calc)}%` : U.fmtAbs(after, 0), small: !on, label: 'Absorption', hint: on ? `From ${U.fmtAbs(before, 0)} to ${U.fmtAbs(after, 0)}` : 'In this room now' },
+    { value: String(count), label: 'Fixtures', hint: `Add ${U.fmtAbs(A.speech(calc.fixtures))} absorption` },
   ];
   return (
     <div className="metric-cards">
