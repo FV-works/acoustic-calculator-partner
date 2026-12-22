@@ -594,7 +594,7 @@ function App() {
               <div><small>Recommended</small><div className="t-display" style={{ color:'var(--ok)' }}>{secs(calc.target)} s</div></div>
             </div>
             {!hasProducts && <RoomStatus base={base} need={need} />}
-            <SelectionStatus calc={calc} room={room} fixtures={sp} use={use} onAdd={(name, n) => setQtyFor(name, (qty[name] || 0) + n)} />
+            {hasProducts && <SelectionStatus calc={calc} />}
 
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:8 }}>
               <div className="t-section-label" style={{ margin:0 }}>Selected fixtures</div>

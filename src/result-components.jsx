@@ -48,29 +48,21 @@ function RoomStatus({ base, need }) {
   const enough = Object.values(need).some(n => n.target);
   return (
     <div className="advice-box compact advice-list">
-      <b>{enough ? 'Choose any fixture you like' : 'Fixtures alone are not enough here'}</b>
-      <p>{enough ? 'Each one shows how many you need for the recommended and the ideal level.' : 'Combine them with an absorbing ceiling, wall or floor (step 2).'}</p>
+      <b>{enough ? `Recommended: ${goalText(base)}` : 'Fixtures alone are not enough here'}</b>
+      <p>{enough ? `Ideal is ${secs(base.ideal)} s, from the DIN 18041 norm. Each fixture shows how many you need for both levels.` : 'Combine them with an absorbing ceiling, wall or floor (step 2).'}</p>
     </div>
   );
 }
 
-/* Where the current selection stands, with one step to get further */
-function SelectionStatus({ calc, room, fixtures, use, onAdd }) {
-  const reached = calc.after <= calc.target;
-  const more = useMemo(() => (!fixtures.length || calc.after <= calc.target ? null
-    : fixtures.map(f => ({ p: f, n: A.countToTarget(room, fixtures, use, f, window.footprintOf(f)) }))
-      .filter(x => x.n).sort((a, b) => a.n - b.n)[0]), [calc, fixtures, room, use]);
-  if (!fixtures.length) return null;
-  if (calc.rating.key === 'dry') return <div className="advice-box warn compact"><b>More than needed.</b> Fewer fixtures are enough.</div>;
+/* Where the current selection stands. Never names a fixture: the choice is up to the client. */
+function SelectionStatus({ calc }) {
+  if (calc.rating.key === 'dry') return <div className="advice-box warn compact"><b>More than needed</b><p>Fewer fixtures are enough.</p></div>;
+  if (calc.after <= calc.ideal) return <div className="advice-box ok compact"><b>✓ Ideal level reached</b></div>;
+  if (calc.after <= calc.target) return <div className="advice-box ok compact"><b>✓ Recommended level reached</b><p>{idealNote(calc)}</p></div>;
   return (
-    <div className={`advice-box compact ${reached ? 'ok' : 'warn'}`}>
-      <b>{calc.after <= calc.ideal ? '✓ Ideal level reached' : reached ? '✓ Recommended level reached' : 'Not there yet'}</b>
-      {reached && calc.after > calc.ideal && <p>{idealNote(calc)}</p>}
-      {more && (
-        <button type="button" className="advice-pick" onClick={() => onAdd(more.p.n, more.n)}>
-          <span>{more.n}× {window.displayName(more.p.n)} more<small>For the recommended level</small></span><span>Add</span>
-        </button>
-      )}
+    <div className="advice-box warn compact">
+      <b>Not at the recommended level yet</b>
+      <p>Recommended is {goalText(calc)}, ideal is {secs(calc.ideal)} s. Add more fixtures to get there.</p>
     </div>
   );
 }
