@@ -38,14 +38,15 @@ function headline(calc, roomType, hasProducts) {
 const idealNote = calc => `The ideal value, from the DIN 18041 norm, is ${secs(calc.ideal)} s. More absorption brings you closer to it.`;
 
 /* What the empty room needs. The choice is up to the client: the numbers are on the fixture cards. */
-function RoomStatus({ base, need }) {
+const CEILING = 0.35;   // share of the ceiling that fixtures can reasonably cover
+function RoomStatus({ base, need, products }) {
   if (base.after <= base.ideal) return (
     <div className="advice-box ok compact"><b>✓ This room already meets the ideal level.</b><p>No extra absorption needed.</p></div>
   );
   if (base.after <= base.target) return (
     <div className="advice-box ok compact"><b>✓ Already at the recommended level</b><p>There is still room to improve. {idealNote(base)}</p></div>
   );
-  const enough = Object.values(need).some(n => n.target);
+  const enough = products.some(p => need[p.n].target && need[p.n].target * window.footprintOf(p) <= CEILING * base.floorArea);
   return (
     <div className="advice-box compact advice-list">
       <b>{enough ? `Recommended: ${goalText(base)}` : 'Fixtures alone are not enough here'}</b>
@@ -55,14 +56,17 @@ function RoomStatus({ base, need }) {
 }
 
 /* Where the current selection stands. Never names a fixture: the choice is up to the client. */
-function SelectionStatus({ calc }) {
-  if (calc.rating.key === 'dry') return <div className="advice-box warn compact"><b>More than needed</b><p>Fewer fixtures are enough.</p></div>;
-  if (calc.after <= calc.ideal) return <div className="advice-box ok compact"><b>✓ Ideal level reached</b></div>;
-  if (calc.after <= calc.target) return <div className="advice-box ok compact"><b>✓ Recommended level reached</b><p>{idealNote(calc)}</p></div>;
+function SelectionStatus({ calc, fixtures }) {
+  const cover = fixtures.filter(f => f.mt !== 'Wall' && f.mt !== 'Floor standing').reduce((s, f) => s + f.q * window.footprintOf(f), 0) / calc.floorArea;
+  const [level, title, text] = calc.rating.key === 'dry' ? ['warn', 'More than needed', 'Fewer fixtures are enough.']
+    : calc.after <= calc.ideal ? ['ok', '✓ Ideal level reached', '']
+    : calc.after <= calc.target ? ['ok', '✓ Recommended level reached', idealNote(calc)]
+    : ['warn', 'Not at the recommended level yet', `Recommended is ${goalText(calc)}, ideal is ${secs(calc.ideal)} s. Add more fixtures to get there.`];
   return (
-    <div className="advice-box warn compact">
-      <b>Not at the recommended level yet</b>
-      <p>Recommended is {goalText(calc)}, ideal is {secs(calc.ideal)} s. Add more fixtures to get there.</p>
+    <div className={`advice-box compact ${level}`}>
+      <b>{title}</b>
+      {text && <p>{text}</p>}
+      {cover > CEILING && <p>These fixtures cover about {Math.round(cover * 100)}% of the ceiling. Check that they fit.</p>}
     </div>
   );
 }

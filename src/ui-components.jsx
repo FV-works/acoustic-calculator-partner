@@ -174,14 +174,12 @@ function ProductCard({ product, qty, need, onSetQty }) {
             Specs
           </button>
           <div className="product-need">
-            {need.target === null && <span title="Not enough on its own in this room">Combine with others</span>}
-            {[['target', 'recommended'], ['ideal', 'ideal']].filter(([k]) => need[k] > 0).map(([k, label]) => (
+            {[['target', 'recommended'], ['ideal', 'ideal']].filter(([k]) => need[k] !== 0).map(([k, label]) => need[k] === null ? <span key={k}>&gt;999× {label}</span> : (
               <button type="button" key={k} className={k} aria-pressed={qty >= need[k]} onClick={() => onSetQty(need[k])}
                 aria-label={`${need[k]} ${displayName(product.n)} for the ${label} level`} title="Click to fill in this number">
                 <b>{need[k]}×</b> {label}{qty >= need[k] ? ' ✓' : ''}
               </button>
             ))}
-            {need.target !== null && need.ideal === null && <span title="Not enough on its own in this room">Combine for ideal</span>}
           </div>
         </div>
       </div>

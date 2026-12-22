@@ -149,7 +149,7 @@ function App() {
   /* How many of each fixture this room needs on its own: 0 = none needed, null = not enough alone */
   const base = useMemo(() => A.calculate(room, [], use), [room, use]);
   const need = useMemo(() => {
-    const count = (p, level) => A.countToTarget(room, [], use, p, window.footprintOf(p), level);
+    const count = (p, level) => A.countToTarget(room, [], use, p, 0, level);
     return Object.fromEntries(PP.map(p => [p.n, { target: count(p, 'target'), ideal: count(p, 'ideal') }]));
   }, [room, use]);
   const count = sp.reduce((s, p) => s + p.q, 0);
@@ -593,8 +593,8 @@ function App() {
               {hasProducts && <div><small>After</small><div className="t-display" style={{ color: levelColor(rating) }}>{secs(calc.after)} s</div></div>}
               <div><small>Recommended</small><div className="t-display" style={{ color:'var(--ok)' }}>{secs(calc.target)} s</div></div>
             </div>
-            {!hasProducts && <RoomStatus base={base} need={need} />}
-            {hasProducts && <SelectionStatus calc={calc} />}
+            {!hasProducts && <RoomStatus base={base} need={need} products={PP} />}
+            {hasProducts && <SelectionStatus calc={calc} fixtures={sp} />}
 
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:8 }}>
               <div className="t-section-label" style={{ margin:0 }}>Selected fixtures</div>
@@ -689,7 +689,7 @@ function App() {
 
             {!hasProducts && (
               <div style={{ marginBottom:20 }}>
-                <RoomStatus base={base} need={need} />
+                <RoomStatus base={base} need={need} products={PP} />
                 <button className="btn btn-primary btn-sm" onClick={prev}>Choose fixtures</button>
               </div>
             )}

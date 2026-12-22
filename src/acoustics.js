@@ -123,7 +123,8 @@
   /* Smallest number of one fixture that brings the room to its recommended ('target') or 'ideal' level.
    * Returns null when it does not fit: fixtures may cover 35% of the floor. */
   function countToTarget(room, fixtures, use, product, footprint, level = 'target') {
-    const max = Math.min(200, Math.floor(0.35 * room.l * room.w / Math.max(footprint, 0.05)));
+    // footprint 0 = count only, whether or not it fits the ceiling
+    const max = footprint ? Math.min(200, Math.floor(0.35 * room.l * room.w / Math.max(footprint, 0.05))) : 999;
     const base = calculate(room, fixtures, use);
     if (base.after <= base[level]) return 0;
     const ok = q => {
