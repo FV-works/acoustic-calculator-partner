@@ -8,7 +8,7 @@ This edition uses **feet, inches and sabins**, US Letter reports and the full Lu
 ## Put it online
 
 **Option 1: Netlify (recommended).** Updates go live with one click.
-1. Click **Fork** at the top right to get your own private copy.
+1. Click **Fork** at the top right to get your own copy.
 2. In Netlify, choose "Import an existing project" and select your copy. The settings are already in `netlify.toml`.
 3. Turn on form detection and add an email notification for the form `quote`. Quote requests now arrive in your inbox.
 
