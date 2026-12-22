@@ -1,17 +1,18 @@
-/* Quote request form. By default it posts to Netlify Forms (form "quote" in index.html).
- * Set `quoteEndpoint` in config.json to POST the same data as JSON to your own server or CRM. */
+/* Quote request and report download. By default both post to Netlify Forms (forms "quote" and "report"
+ * in index.html). Set `quoteEndpoint` in config.json to POST the same data as JSON to your own server or CRM. */
 const { useState: _useStateQ } = React;
 
-async function submitQuote(payload) {
-  const { contact: c, room, results, products } = payload;
-  const pieces = products.reduce((n, p) => n + p.qty, 0);
+/* The field names are the headings in the mail, in this order */
+function formData(form, { contact: c, message, project, client, room, results, products }) {
+  const pieces = products.reduce((n, p) => n + p.qty, 0), quote = form === 'quote';
   const lamps = products.map(p => `${p.qty}× ${[p.name, p.dimension, p.specs].filter(Boolean).join(' | ')}`).join('\n');
   const space = [`${room.type}, ${room.size}`, ...room.finishes].join('\n');
-  // The field names are the headings in the mail, in this order
-  const data = window.CONFIG.quoteLanguage === 'nl' ? {
-    subject: `Offerteaanvraag: ${c.company || c.name}, ${pieces} ${pieces === 1 ? 'lamp' : 'lampen'}`,
-    name: c.name, bedrijf: c.company || 'Niet ingevuld', email: c.email, bericht: payload.message || 'Geen bericht',
-    project: [payload.project, payload.client && `Klant: ${payload.client}`].filter(Boolean).join('\n') || 'Niet ingevuld',
+  const who = c.company || c.name || c.email;
+  if (window.CONFIG.quoteLanguage === 'nl') return {
+    subject: `${quote ? 'Offerteaanvraag' : 'Rapport gedownload'}: ${who}, ${pieces} ${pieces === 1 ? 'lamp' : 'lampen'}`,
+    ...(quote && { name: c.name }), bedrijf: c.company || 'Niet ingevuld', email: c.email,
+    ...(quote && { bericht: message || 'Geen bericht' }),
+    project: [project, client && `Klant: ${client}`].filter(Boolean).join('\n') || 'Niet ingevuld',
     lampen: lamps || 'Nog geen lampen gekozen',
     ruimte: space,
     resultaat: [
@@ -20,10 +21,12 @@ async function submitQuote(payload) {
       `Advies: ${results.goal}`,
       results.reached ? 'Advies gehaald' : 'Advies niet gehaald',
     ].join('\n'),
-  } : {
-    subject: `Quote request: ${c.company || c.name}, ${pieces} ${pieces === 1 ? 'fixture' : 'fixtures'}`,
-    name: c.name, company: c.company || 'Not given', email: c.email, message: payload.message || 'No message',
-    project: [payload.project, payload.client && `Client: ${payload.client}`].filter(Boolean).join('\n') || 'Not given',
+  };
+  return {
+    subject: `${quote ? 'Quote request' : 'Report downloaded'}: ${who}, ${pieces} ${pieces === 1 ? 'fixture' : 'fixtures'}`,
+    ...(quote && { name: c.name }), company: c.company || 'Not given', email: c.email,
+    ...(quote && { message: message || 'No message' }),
+    project: [project, client && `Client: ${client}`].filter(Boolean).join('\n') || 'Not given',
     fixtures: lamps || 'No fixtures chosen yet',
     room: space,
     result: [
@@ -33,12 +36,25 @@ async function submitQuote(payload) {
       results.reached ? 'Recommended level reached' : 'Recommended level not reached',
     ].join('\n'),
   };
-  const own = window.CONFIG.quoteEndpoint;
+}
+
+async function submitForm(form, payload) {
+  const data = formData(form, payload), own = window.CONFIG.quoteEndpoint;
   const res = await fetch(own || '/', own
-    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
-    : { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ 'form-name': 'quote', ...data }).toString() });
+    ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ form, ...data }) }
+    : { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ 'form-name': form, ...data }).toString() });
   if (!res.ok) throw new Error('Form submission failed (' + res.status + ')');
   return { ok: true };
+}
+const submitQuote = payload => submitForm('quote', payload);
+
+/* Tell us who downloaded which result. The same report is reported once, and a failure never blocks the download. */
+const reported = new Set();
+async function submitReport(payload) {
+  const key = JSON.stringify(payload);
+  if (reported.has(key)) return;
+  reported.add(key);
+  try { await submitForm('report', payload); } catch (e) { reported.delete(key); }
 }
 window.submitQuote = window.submitQuote || submitQuote;
 
@@ -52,10 +68,12 @@ function isEmail(v) {
  *   context  — () => ({ project, client, room, results, products })  (called at submit)
  *   onAnnounce(message) — optional, pushes a string to the app live region
  */
-function QuoteRequest({ context, onAnnounce }) {
+function QuoteRequest({ context, onAnnounce, contact = {} }) {
   const [name, setName]       = _useStateQ('');
-  const [email, setEmail]     = _useStateQ('');
-  const [company, setCompany] = _useStateQ('');
+  // Filled in once for the report, not asked again here
+  const [ownEmail, setEmail]     = _useStateQ(null);
+  const [ownCompany, setCompany] = _useStateQ(null);
+  const email = ownEmail ?? contact.email ?? '', company = ownCompany ?? contact.company ?? '';
   const [message, setMessage] = _useStateQ('');
   const [touched, setTouched] = _useStateQ(false);
   const [status, setStatus]   = _useStateQ('idle');        // idle | submitting | success | error
@@ -156,4 +174,4 @@ function QuoteRequest({ context, onAnnounce }) {
   );
 }
 
-Object.assign(window, { submitQuote, QuoteRequest, isEmail });
+Object.assign(window, { submitReport, submitQuote, QuoteRequest, isEmail });

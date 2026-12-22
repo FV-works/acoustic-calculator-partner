@@ -10,12 +10,12 @@ This edition uses **feet, inches and sabins**, US Letter reports and the full Lu
 **Option 1: Netlify (recommended).** Updates go live with one click.
 1. Click **Fork** at the top right to get your own copy.
 2. In Netlify, choose "Import an existing project" and select your copy. The settings are already in `netlify.toml`.
-3. Turn on form detection and add an email notification for the form `quote`. Quote requests now arrive in your inbox.
+3. Turn on form detection and add an email notification for the forms `quote` and `report`. You now get an email for every quote request and every downloaded report.
 
 **Option 2: your own web server.**
 1. Open **Actions**, click the latest successful run and download **website**.
 2. Unzip it and upload the files to a folder on your server.
-3. Quote requests need a receiving address: see `quoteEndpoint` below.
+3. Quote requests and report downloads need a receiving address: see `quoteEndpoint` below.
 
 **On an existing page:** place it in an `<iframe>`. `ledrabrands.com` is already allowed; add other domains to `frame-ancestors` in `netlify.toml`.
 
@@ -32,8 +32,8 @@ This is the only file you may need to change.
 |---|---|
 | `email`, `website` | Contact details in the app and in the PDF |
 | `legalLine` | Company line at the bottom of the PDF |
-| `privacyUrl` | Privacy policy, linked below the quote form |
-| `quoteEndpoint` | Leave empty on Netlify. Elsewhere: a URL that accepts the quote request as a JSON POST. If you use the security header, add its domain to `connect-src` |
+| `privacyUrl` | Privacy policy, linked below both forms. Check that it covers the email address asked for the report |
+| `quoteEndpoint` | Leave empty on Netlify. Elsewhere: a URL that accepts both as a JSON POST; `form` is `quote` or `report`. If you use the security header, add its domain to `connect-src` |
 | `defaultRoom` | Starting size in feet |
 
 To build it yourself you need [Node.js](https://nodejs.org) 22 or newer: `npm ci`, `npm run build`, `npm test`. The website is then in `app`.

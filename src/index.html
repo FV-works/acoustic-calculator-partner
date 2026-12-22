@@ -17,9 +17,12 @@
 </head>
 <body>
 
-<!-- Hidden static form so Netlify detects and provisions the "quote" form -->
+<!-- Hidden static forms so Netlify detects the forms "quote" and "report" -->
 <form name="quote" data-netlify="true" netlify-honeypot="bot-field" hidden>
 {{quoteFields}}
+</form>
+<form name="report" data-netlify="true" netlify-honeypot="bot-field" hidden>
+{{reportFields}}
 </form>
 
 <div id="root"></div>

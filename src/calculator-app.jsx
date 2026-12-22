@@ -201,8 +201,37 @@ function App() {
     });
   };
 
+  /* What goes along with a quote request or a report download */
+  const formContext = () => ({
+    project: pn.trim(),
+    client: client.trim(),
+    room: { size: `${U.fmtLen(l)} × ${U.fmtLen(w)} × ${U.fmtLen(h)} ${U.len} (${Math.round(U.toVol(calc.vol))} ${U.vol})`, type: rt, finishes: [
+      `${NL ? 'Vloer' : 'Floor'}: ${fm}`, `${NL ? 'Wanden' : 'Walls'}: ${wallLabel}`, `${NL ? 'Plafond' : 'Ceiling'}: ${cm}`, `${NL ? 'Inrichting' : 'Furnishing'}: ${fu}`,
+      ...(extraLabels.length ? [`${NL ? 'Ook aanwezig' : 'Also in the room'}: ${extraLabels.join(', ')}`] : []),
+    ] },
+    results: {
+      rtBefore: secs(calc.before), rtAfter: secs(calc.after),
+      reductionPct: Math.round(calc.reduction), reached: calc.after <= calc.target,
+      goal: NL ? `${secs(calc.target)} s of korter (ideaal: ${secs(calc.ideal)} s)` : `${secs(calc.target)} s or less (ideal: ${secs(calc.ideal)} s)`,
+    },
+    products: sp.map(p => {
+      const { watt, lm } = (window.PRODUCT_SPECS || {})[p.n] || {};
+      return { name: window.displayName(p.n), qty: p.q, dimension: window.getProductDimension(p),
+        specs: [watt && `${watt} W`, lm && `${lm} lm`].filter(Boolean).join(', ') };
+    }),
+  });
+
+  const [mail, setMail] = useState(''), [firm, setFirm] = useState('');
+  const [mailErr, setMailErr] = useState(false);
   const [reportState, setReportState] = useState('idle');   // idle | busy | error
   const handleDownloadReport = async () => {
+    if (!window.isEmail(mail)) {
+      setMailErr(true);
+      setAnnounce('Please enter a valid email address to download the report.');
+      const el = document.getElementById('report-email');
+      if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); }
+      return;
+    }
     setReportState('busy');
     try {
       await window.generateReportPDF({
@@ -224,6 +253,7 @@ function App() {
         }),
       });
       setReportState('idle');
+      window.submitReport({ contact: { email: mail.trim(), company: firm.trim() }, ...formContext() });
     } catch (e) { setReportState('error'); }
   };
 
@@ -594,7 +624,7 @@ function App() {
               <div><small>Recommended</small><div className="t-display" style={{ color:'var(--ok)' }}>{secs(calc.target)} s</div></div>
             </div>
             {!hasProducts && <RoomStatus base={base} need={need} products={PP} onMaterials={() => goTo(2)} />}
-            {hasProducts && <SelectionStatus calc={calc} fixtures={sp} onMaterials={() => goTo(2)} />}
+            {hasProducts && <SelectionStatus calc={calc} onMaterials={() => goTo(2)} />}
 
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:8 }}>
               <div className="t-section-label" style={{ margin:0 }}>Selected fixtures</div>
@@ -763,6 +793,15 @@ function App() {
                 A PDF you can share directly with your client.
               </p>
               <div className="two-col">
+                <Field label="Your email" id="report-email" required error={mailErr && !window.isEmail(mail) ? 'Please enter a valid email address.' : ''}>
+                  <input className="field-input" type="email" autoComplete="email" inputMode="email" value={mail}
+                    onChange={e => setMail(e.target.value)} placeholder="jane@studio.com" />
+                </Field>
+                <Field label="Company / studio">
+                  <input className="field-input" autoComplete="organization" value={firm} onChange={e => setFirm(e.target.value)} placeholder="Optional" />
+                </Field>
+              </div>
+              <div className="two-col">
                 <Field label="Project name" hint="Optional, shown at the top of the report.">
                   <input className="field-input" value={pn} onChange={e => setPn(e.target.value)}
                     placeholder="e.g. Office renovation, Building A" />
@@ -772,6 +811,9 @@ function App() {
                     placeholder="Optional" />
                 </Field>
               </div>
+              <p style={{ fontSize:12, color:'var(--text-sec)' }}>
+                When you download the report, we receive your email address and this calculation, and may contact you about it. <a href={window.CONFIG.privacyUrl} target="_blank" rel="noopener noreferrer">Privacy policy</a>
+              </p>
             </div>
 
             <div className="step-nav step-nav-solid no-print">
@@ -789,24 +831,8 @@ function App() {
             <div className="no-print" style={{ marginTop:8, paddingTop:24, borderTop:'1px solid var(--border)' }}>
               <QuoteRequest
                 onAnnounce={setAnnounce}
-                context={() => ({
-                  project: pn.trim(),
-                  client: client.trim(),
-                  room: { size: `${U.fmtLen(l)} × ${U.fmtLen(w)} × ${U.fmtLen(h)} ${U.len} (${Math.round(U.toVol(calc.vol))} ${U.vol})`, type: rt, finishes: [
-                    `${NL ? 'Vloer' : 'Floor'}: ${fm}`, `${NL ? 'Wanden' : 'Walls'}: ${wallLabel}`, `${NL ? 'Plafond' : 'Ceiling'}: ${cm}`, `${NL ? 'Inrichting' : 'Furnishing'}: ${fu}`,
-                    ...(extraLabels.length ? [`${NL ? 'Ook aanwezig' : 'Also in the room'}: ${extraLabels.join(', ')}`] : []),
-                  ] },
-                  results: {
-                    rtBefore: secs(calc.before), rtAfter: secs(calc.after),
-                    reductionPct: Math.round(calc.reduction), reached: calc.after <= calc.target,
-                    goal: NL ? `${secs(calc.target)} s of korter (ideaal: ${secs(calc.ideal)} s)` : `${secs(calc.target)} s or less (ideal: ${secs(calc.ideal)} s)`,
-                  },
-                  products: sp.map(p => {
-                    const { watt, lm } = (window.PRODUCT_SPECS || {})[p.n] || {};
-                    return { name: window.displayName(p.n), qty: p.q, dimension: window.getProductDimension(p),
-                      specs: [watt && `${watt} W`, lm && `${lm} lm`].filter(Boolean).join(', ') };
-                  }),
-                })}
+                context={formContext}
+                contact={{ email: mail, company: firm }}
               />
             </div>
           </div>

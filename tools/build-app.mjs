@@ -18,13 +18,17 @@ const code = `window.CONFIG=${JSON.stringify(config)};\n` + FILES.map(f =>
   transformSync(`(() => {\n${read('src/' + f)}\n})();`, { loader: 'jsx', minify: true, target: 'es2020', charset: 'utf8' }).code).join('');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 // Netlify Forms reads the form fields from the HTML; the names are the headings in the mail
-const [title, fields] = config.quoteLanguage === 'nl'
-  ? ['Offerteaanvraag via de calculator', ['name', 'bedrijf', 'email', 'bericht*', 'project', 'lampen*', 'ruimte*', 'resultaat*']]
-  : ['Quote request from the calculator', ['name', 'company', 'email', 'message*', 'project', 'fixtures*', 'room*', 'result*']];
-config.quoteFields = [`  <input type="hidden" name="subject" data-remove-prefix value="${title}">`,
+const nl = config.quoteLanguage === 'nl';
+const formFields = (title, fields) => [`  <input type="hidden" name="subject" data-remove-prefix value="${title}">`,
   ...[...fields, 'bot-field'].map(f => (f.endsWith('*') ? `  <textarea name="${f.slice(0, -1)}"></textarea>` : `  <input type="${f === 'email' ? 'email' : 'text'}" name="${f}">`))].join('\n');
+const forms = {
+  quoteFields: nl ? formFields('Offerteaanvraag via de calculator', ['name', 'bedrijf', 'email', 'bericht*', 'project', 'lampen*', 'ruimte*', 'resultaat*'])
+    : formFields('Quote request from the calculator', ['name', 'company', 'email', 'message*', 'project', 'fixtures*', 'room*', 'result*']),
+  reportFields: nl ? formFields('Rapport gedownload via de calculator', ['bedrijf', 'email', 'project', 'lampen*', 'ruimte*', 'resultaat*'])
+    : formFields('Report downloaded from the calculator', ['company', 'email', 'project', 'fixtures*', 'room*', 'result*']),
+};
 config.accentHex = (config.accentColor || '#C8B89A').slice(1);
-const html = read('src/index.html').replace(/\{\{(\w+)\}\}/g, (_, k) => (k === 'quoteFields' ? config[k] : esc(config[k])));
+const html = read('src/index.html').replace(/\{\{(\w+)\}\}/g, (_, k) => forms[k] || esc(config[k]));
 
 for (const [path, text] of [['app/app.js', code], ['app/index.html', html]]) {
   const out = new URL(path, root);
