@@ -119,6 +119,7 @@
 /* ── Fixture advice ── */
 .advice-box.compact { font-size: 13px; line-height: 1.6; padding: 14px; margin-bottom: 16px; }
 .advice-box.compact p { font-size: 12px; color: var(--text-sec); margin-top: 6px; }
+.advice-box .link-btn { margin-top: 8px; }
 .live-pair { display: flex; gap: 8px; margin-bottom: 12px; }
 .live-pair > div { flex: 1; text-align: center; background: var(--bg); border-radius: var(--radius); padding: 12px 6px; }
 .live-pair small { font-size: 11px; color: var(--text-sec); }

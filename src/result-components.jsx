@@ -39,7 +39,15 @@ const idealNote = calc => `The ideal value, from the DIN 18041 norm, is ${secs(c
 
 /* What the empty room needs. The choice is up to the client: the numbers are on the fixture cards. */
 const CEILING = 0.35;   // share of the ceiling that fixtures can reasonably cover
-function RoomStatus({ base, need, products }) {
+/* Nobody hangs 22 fixtures in a small room: then absorbing finishes should do part of the work */
+const tooMany = (fixtures, floorArea) => {
+  const count = fixtures.reduce((s, f) => s + f.q, 0);
+  const cover = fixtures.filter(f => f.mt !== 'Wall' && f.mt !== 'Floor standing').reduce((s, f) => s + f.q * window.footprintOf(f), 0);
+  return count > Math.max(4, floorArea / 4) || cover > CEILING * floorArea;
+};
+const MaterialsLink = ({ onMaterials }) => <button type="button" className="link-btn" onClick={onMaterials}>Add absorbing materials</button>;
+
+function RoomStatus({ base, need, products, onMaterials }) {
   if (base.after <= base.ideal) return (
     <div className="advice-box ok compact"><b>✓ This room already meets the ideal level.</b><p>No extra absorption needed.</p></div>
   );
@@ -50,14 +58,15 @@ function RoomStatus({ base, need, products }) {
   return (
     <div className="advice-box compact advice-list">
       <b>{enough ? `Recommended: ${goalText(base)}` : 'Fixtures alone are not enough here'}</b>
-      <p>{enough ? `Ideal is ${secs(base.ideal)} s, from the DIN 18041 norm. Each fixture shows how many you need for both levels.` : 'Combine them with an absorbing ceiling, wall or floor (step 2).'}</p>
+      <p>{enough ? `Ideal is ${secs(base.ideal)} s, from the DIN 18041 norm. Each fixture shows how many you need for both levels.` : 'Combine them with an acoustic ceiling, wall panels or carpet.'}</p>
+      {enough && <p>Prefer fewer fixtures? Combine them with an acoustic ceiling, wall panels or carpet.</p>}
+      <MaterialsLink onMaterials={onMaterials} />
     </div>
   );
 }
 
 /* Where the current selection stands. Never names a fixture: the choice is up to the client. */
-function SelectionStatus({ calc, fixtures }) {
-  const cover = fixtures.filter(f => f.mt !== 'Wall' && f.mt !== 'Floor standing').reduce((s, f) => s + f.q * window.footprintOf(f), 0) / calc.floorArea;
+function SelectionStatus({ calc, fixtures, onMaterials }) {
   const [level, title, text] = calc.rating.key === 'dry' ? ['warn', 'More than needed', 'Fewer fixtures are enough.']
     : calc.after <= calc.ideal ? ['ok', '✓ Ideal level reached', '']
     : calc.after <= calc.target ? ['ok', '✓ Recommended level reached', idealNote(calc)]
@@ -66,7 +75,12 @@ function SelectionStatus({ calc, fixtures }) {
     <div className={`advice-box compact ${level}`}>
       <b>{title}</b>
       {text && <p>{text}</p>}
-      {cover > CEILING && <p>These fixtures cover about {Math.round(cover * 100)}% of the ceiling. Check that they fit.</p>}
+      {calc.rating.key !== 'dry' && tooMany(fixtures, calc.floorArea) && (
+        <React.Fragment>
+          <p>That is a lot of fixtures for this room. Use fewer and add an acoustic ceiling, wall panels or carpet.</p>
+          <MaterialsLink onMaterials={onMaterials} />
+        </React.Fragment>
+      )}
     </div>
   );
 }

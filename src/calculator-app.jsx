@@ -593,8 +593,8 @@ function App() {
               {hasProducts && <div><small>After</small><div className="t-display" style={{ color: levelColor(rating) }}>{secs(calc.after)} s</div></div>}
               <div><small>Recommended</small><div className="t-display" style={{ color:'var(--ok)' }}>{secs(calc.target)} s</div></div>
             </div>
-            {!hasProducts && <RoomStatus base={base} need={need} products={PP} />}
-            {hasProducts && <SelectionStatus calc={calc} fixtures={sp} />}
+            {!hasProducts && <RoomStatus base={base} need={need} products={PP} onMaterials={() => goTo(2)} />}
+            {hasProducts && <SelectionStatus calc={calc} fixtures={sp} onMaterials={() => goTo(2)} />}
 
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:8 }}>
               <div className="t-section-label" style={{ margin:0 }}>Selected fixtures</div>
@@ -689,7 +689,7 @@ function App() {
 
             {!hasProducts && (
               <div style={{ marginBottom:20 }}>
-                <RoomStatus base={base} need={need} products={PP} />
+                <RoomStatus base={base} need={need} products={PP} onMaterials={() => goTo(2)} />
                 <button className="btn btn-primary btn-sm" onClick={prev}>Choose fixtures</button>
               </div>
             )}
