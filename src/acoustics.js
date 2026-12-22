@@ -80,8 +80,8 @@
   function rate(t, [lo, hi], ideal = 0) {
     if (t < lo) return { key: 'dry', text: 'Drier than needed', level: 'warn' };
     const r = t / hi;
-    if (t <= ideal * 1.0001) return { key: 'ideal', text: 'Ideal', level: 'ok' };
-    if (r <= 1.0001) return { key: 'target', text: 'Recommended level', level: 'ok' };
+    if (t <= ideal * 1.0001) return { key: 'ideal', text: 'Ideal level', level: 'ok' };
+    if (r <= 1.0001) return { key: 'target', text: 'Acceptable level', level: 'ok' };
     if (r <= 1.1)  return { key: 'near', text: 'Almost there', level: 'warn' };
     if (r <= 1.5)  return { key: 'above', text: 'Too reverberant', level: 'warn' };
     return { key: 'far', text: 'Far too reverberant', level: 'bad' };

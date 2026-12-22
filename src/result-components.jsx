@@ -23,10 +23,14 @@ function Warnings({ calc, roomType }) {
 /* One sentence a client understands */
 function headline(calc, roomType, hasProducts) {
   const name = roomType === 'Other' ? 'room' : roomType.toLowerCase();
-  const goal = `The recommended value for ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name} of this size is ${goalText(calc)}, ideally ${secs(calc.ideal)} s.`;
+  const room = `${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name} of this size`;
+  const goal = `The recommended value for ${room} is ${goalText(calc)}.`;
   if (!hasProducts) return `Sound lingers for ${secs(calc.before)} s in this room. ${goal}`;
   if (calc.rating.key === 'dry') return `Sound now fades in ${secs(calc.after)} s, which is shorter than needed. You could specify fewer fixtures.`;
-  return `Sound fades in ${secs(calc.after)} s instead of ${secs(calc.before)} s. ${goal}`;
+  const change = `Sound fades in ${secs(calc.after)} s instead of ${secs(calc.before)} s.`;
+  if (calc.rating.key === 'ideal') return `${change} That is the ideal level for ${room}.`;
+  if (calc.rating.key === 'target') return `${change} That is an acceptable level for ${room}. The ideal value is even lower, ${secs(calc.ideal)} s, and harder to reach in practice.`;
+  return `${change} ${goal}`;
 }
 
 /* Recommended for this room: always based on the room itself (steps 1 and 2), so it stays
@@ -47,8 +51,7 @@ function FixtureAdvice({ base, room, use, pool, need, qty, onPick, filtersActive
       return Object.values(best);
     };
     const reach = pick(p => need[p.n]);
-    if (reach.length) return reach.sort((a, b) => a.score - b.score).slice(0, 3)
-      .map(x => ({ ...x, ideal: A.countToTarget(room, [], use, x.p, window.footprintOf(x.p), 'ideal') }));
+    if (reach.length) return reach.sort((a, b) => a.score - b.score).slice(0, 3);
     // Nothing reaches the level alone: show what a quarter of the ceiling achieves
     return pick(p => Math.min(60, Math.floor(0.25 * base.floorArea / window.footprintOf(p))))
       .sort((a, b) => a.after - b.after).slice(0, 3);
@@ -62,11 +65,11 @@ function FixtureAdvice({ base, room, use, pool, need, qty, onPick, filtersActive
     <div className="advice-box compact advice-list">
       <b>Recommended for this room</b>
       {!reaches && <p>Fixtures alone are not enough here. Combine them with an absorbing ceiling, wall or floor (step 2).</p>}
-      {picks.map(({ p, n, after, ideal }) => {
+      {picks.map(({ p, n, after }) => {
         const on = (qty[p.n] || 0) >= n;
         return (
           <button type="button" key={p.n} className={`advice-pick ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => onPick(p.n, n)}>
-            <span>{n}× {window.displayName(p.n)}<small>{!reaches ? `Gives ${secs(after)} s` : ideal > n ? `Ideal: ${ideal}×` : 'Also reaches ideal'}</small></span>
+            <span>{n}× {window.displayName(p.n)}<small>{`Gives ${secs(after)} s`}</small></span>
             <span>{on ? '✓' : 'Choose'}</span>
           </button>
         );
@@ -78,18 +81,18 @@ function FixtureAdvice({ base, room, use, pool, need, qty, onPick, filtersActive
 
 /* Where the current selection stands, with one step to get further */
 function SelectionStatus({ calc, room, fixtures, use, onAdd }) {
-  const reached = calc.after <= calc.target, level = reached ? 'ideal' : 'target';
-  const more = useMemo(() => (!fixtures.length || calc.after <= calc.ideal ? null
-    : fixtures.map(f => ({ p: f, n: A.countToTarget(room, fixtures, use, f, window.footprintOf(f), level) }))
+  const reached = calc.after <= calc.target;
+  const more = useMemo(() => (!fixtures.length || calc.after <= calc.target ? null
+    : fixtures.map(f => ({ p: f, n: A.countToTarget(room, fixtures, use, f, window.footprintOf(f)) }))
       .filter(x => x.n).sort((a, b) => a.n - b.n)[0]), [calc, fixtures, room, use]);
   if (!fixtures.length) return null;
   if (calc.rating.key === 'dry') return <div className="advice-box warn compact"><b>More than needed.</b> Fewer fixtures are enough.</div>;
   return (
     <div className={`advice-box compact ${reached ? 'ok' : 'warn'}`}>
-      <b>{calc.after <= calc.ideal ? 'Ideal level reached' : reached ? 'Recommended level reached' : 'Not there yet'}</b>
+      <b>{reached ? '✓ Recommended level reached' : 'Not there yet'}</b>
       {more && (
         <button type="button" className="advice-pick" onClick={() => onAdd(more.p.n, more.n)}>
-          <span>{more.n}× {window.displayName(more.p.n)} more<small>{reached ? 'For the ideal level' : 'For the recommended level'}</small></span><span>Add</span>
+          <span>{more.n}× {window.displayName(more.p.n)} more<small>For the recommended level</small></span><span>Add</span>
         </button>
       )}
     </div>
