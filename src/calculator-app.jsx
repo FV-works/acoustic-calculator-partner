@@ -99,7 +99,7 @@ function App() {
   const unknown = [fm, cm, ...(w4 || [wm])].includes(UNKNOWN), notes = W.notes(calc, rt, unknown);
   const rows = [
     ['Used as', rt], ['Length × width × height', size], ['Volume', volume], ['Floor', fm], ['Walls', walls], ['Ceiling', cm], ['Furniture', fu],
-    ...(items.length ? [['Also in the room', items.join(', ')]] : []), ['Absorption without fixtures', U.fmtAbs(A.speech(calc.total))],
+    ...(items.length ? [['Also in the room', items.join(', ')]] : []), ['Absorption without fixtures', U.fmtSabins(A.speech(calc.total))],
   ];
   const context = () => ({
     project: details.project.trim(), client: details.client.trim(),

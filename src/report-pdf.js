@@ -112,7 +112,7 @@
       if (!i) s.text(W.RINGS, M, y + 72 - low, { size: 8.5, ink: 'muted' });
     });
     s.y = top + band + 28;
-    const list = W.figures(calc, on, U), col = CW / list.length, small = { size: 8.5, ink: 'muted' };
+    const list = W.figures(calc, on), col = CW / list.length, small = { size: 8.5, ink: 'muted' };
     s.y += Math.max(...list.map((f, i) => {
       const x = M + i * col, right = x + col - 18; let y = 44;
       s.text(f.label, x, s.y, { size: 10, style: 'semibold' });
@@ -158,7 +158,7 @@
       }
       const y = s.y + ph + 16, name = `${p.q}× ${window.displayName(p.n)}`;
       s.text(name, x, y, { size: 11 * Math.min(1, w / s.widthOf(name, 11, 'semibold')), style: 'semibold' });      // a long name gets smaller
-      [window.getProductDimension(p), window.lightOf(window.specsOf(p)), `${U.fmtAbs(p.eq, 2)} each, ${U.fmtAbs(p.q * A.speech(p.oct))} together`]
+      [window.getProductDimension(p), window.lightOf(window.specsOf(p)), `${U.imperial ? '' : 'Aobj '}${U.fmtAbs(p.eq, 2)} each, ${U.fmtAbs(p.q * A.speech(p.oct))} together`]
         .forEach((t, n) => s.text(t, x, y + 14 + n * 12.5, { size: 9, ink: 'muted' }));
     });
     s.y += ph + 66;
@@ -175,7 +175,7 @@
       const y = s.y + 6, style = x.own ? 'semibold' : 'regular', h = x.own ? 11 : 7;
       s.text(x.label, M, y + 3, { size: 10, style });
       s.box(M + L, y - h / 2, (CW - L - R) * x.value / most, h, x.own ? 'calm' : 'sage');
-      s.text(U.fmtAbs(x.value), PW - M, y + 3, { size: 10, style, align: 'right' });
+      s.text(x.share, PW - M, y + 3, { size: 10, style, align: 'right' });
       s.y += 18;
     });
   }

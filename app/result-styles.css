@@ -89,7 +89,7 @@ figcaption strong { color: var(--ink); font-size: clamp(3.75rem, 6vw, 5.5rem); f
 @keyframes linger { from { opacity: 0; } }
 
 .figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px clamp(20px, 3vw, 48px); padding: 32px 0 40px; border-bottom: 1px solid var(--line); }
-.figures.n3 { grid-template-columns: repeat(3, 1fr); }
+.figures.n2 { grid-template-columns: repeat(2, 1fr); }
 .figures dt { font-weight: 500; }
 .figures b { display: block; margin: 2px 0 4px; font-size: clamp(2.25rem, 3.4vw, 3.25rem); font-weight: 300; line-height: 1.1; letter-spacing: -.035em; white-space: nowrap; }
 .figures span { display: block; color: var(--muted); font-size: .9375rem; line-height: 1.35; }
@@ -198,7 +198,7 @@ details p { max-width: 62ch; margin-top: 10px; color: var(--muted); }
   .views figure + figure, .views .empty { margin-top: 28px; }
   figcaption { margin-top: 8px; }
   figcaption strong { font-size: 3.25rem; }
-  .figures, .figures.n3 { grid-template-columns: 1fr 1fr; gap: 24px 20px; padding: 28px 0 32px; }
+  .figures, .figures.n2 { grid-template-columns: 1fr 1fr; gap: 24px 20px; padding: 28px 0 32px; }
   .result-next { position: static; padding-top: 32px; }
   .result-more > section { padding-top: 40px; }
   .facts div { grid-template-columns: 1fr; gap: 0; }

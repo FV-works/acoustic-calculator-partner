@@ -103,7 +103,7 @@ function Selection({ chosen, calc, onQty, onClear }) {
           </li>
         ))}
       </ul>
-      <p>Together they absorb {U.fmtAbs(A.speech(calc.fixtures))}.</p>
+      <p>With these, the room absorbs {A.gain(calc) || 'less than 1'}% more sound.</p>
     </section>
   );
 }

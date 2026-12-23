@@ -3,8 +3,8 @@ const A = window.Acoustics, U = window.Units, W = window.Wording, BRAND = window
 
 function Figures({ calc, on }) {
   return (
-    <dl className={`figures n${on ? 4 : 3}`}>
-      {W.figures(calc, on, U).map(f => (
+    <dl className={`figures n${on ? 4 : 2}`}>
+      {W.figures(calc, on).map(f => (
         <div key={f.label}>
           <dt>{f.label}</dt>
           <dd>
@@ -59,16 +59,17 @@ function absorbers(calc) {
   const p = calc.parts, rest = [['Floor', p.floor], ['Walls', p.walls], ['Wall panels', p.panels], ['Ceiling', p.ceiling], ['Furniture', p.furnishing], ['Other items', p.extras], ['Air', p.air]]
     .map(([label, bands]) => ({ label, value: A.speech(bands) })).filter(x => x.value > 0.05).sort((a, b) => b.value - a.value);
   const own = A.speech(calc.fixtures);
-  return own > 0 ? [{ label: `${BRAND} fixtures`, value: own, own: true }, ...rest] : rest;
+  const list = own > 0 ? [{ label: `${BRAND} fixtures`, value: own, own: true }, ...rest] : rest, share = A.shares(list.map(x => x.value));
+  return list.map((x, i) => ({ ...x, share: share[i] ? `${share[i]}%` : '<1%' }));
 }
 function Absorbers({ calc }) {
   const list = absorbers(calc), most = Math.max(...list.map(x => x.value));
   return (
     <section>
       <h2>What absorbs the sound</h2>
-      <p>{U.imperial ? 'One sabin is a square foot' : `One m² is a square ${window.say('metre', 'meter')}`} of surface that absorbs all sound.</p>
+      <p>The share of each part in all the sound this room absorbs.</p>
       <ul className="absorbers">
-        {list.map(x => <li key={x.label} className={x.own ? 'own' : ''}><span>{x.label}</span><i style={{ '--share': x.value / most }}></i><b>{U.fmtAbs(x.value)}</b></li>)}
+        {list.map(x => <li key={x.label} className={x.own ? 'own' : ''}><span>{x.label}</span><i style={{ '--share': x.value / most }}></i><b>{x.share}</b></li>)}
       </ul>
     </section>
   );
@@ -79,7 +80,7 @@ function FixtureTable({ chosen, calc, count }) {
     <section>
       <h2>Fixtures</h2>
       <table className="fixtures">
-        <thead><tr><th scope="col" colSpan="2">Fixture</th><th scope="col">Number</th><th scope="col" className="each">Each</th><th scope="col">Absorption</th></tr></thead>
+        <thead><tr><th scope="col" colSpan="2">Fixture</th><th scope="col">Number</th><th scope="col" className="each">Each</th><th scope="col">Absorption{U.imperial ? '' : ' (Aobj)'}</th></tr></thead>
         <tbody>
           {chosen.map(p => (
             <tr key={p.n}>

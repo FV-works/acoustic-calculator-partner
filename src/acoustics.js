@@ -142,7 +142,15 @@
   /* How much more sound the room absorbs with the fixtures, in % */
   const gain = calc => Math.round(speech(calc.fixtures) / speech(calc.total) * 100);   // total = room without fixtures
 
-  const api = { gain, BANDS, WEIGHT, USES, AIR, add, scale, speech, PLACEMENT, placed, PRACTICAL, mixWalls, roomAbsorption, reverberation, shown, secs, reached, target, range, rate, clarity, calculate, countToTarget };
+  /* Whole percentages that add up to 100: round down, then the largest remainders get the rest */
+  function shares(values) {
+    const sum = values.reduce((a, b) => a + b, 0), exact = values.map(v => v / sum * 100), out = exact.map(Math.floor);
+    const order = exact.map((v, i) => i).sort((a, b) => (exact[b] - out[b]) - (exact[a] - out[a]));
+    for (let i = 0, left = 100 - out.reduce((a, b) => a + b, 0); i < left; i++) out[order[i]]++;
+    return out;
+  }
+
+  const api = { gain, shares, BANDS, WEIGHT, USES, AIR, add, scale, speech, PLACEMENT, placed, PRACTICAL, mixWalls, roomAbsorption, reverberation, shown, secs, reached, target, range, rate, clarity, calculate, countToTarget };
   root.Acoustics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

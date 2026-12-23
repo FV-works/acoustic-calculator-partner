@@ -25,6 +25,8 @@
     toLen: m => m * FT, fromLen: v => v / FT, fmtLen: m => round(m * FT, 2),
     toArea: m2 => m2 * FT2, fromArea: v => v / FT2, toVol: m3 => m3 * FT2 * FT,
     fmtAbs: (m2, d = 1) => `${(m2 * FT2).toFixed(imperial ? Math.min(d, 1) : d)}\u00a0${imperial ? 'sabins' : 'm²'}`,
+    /* A whole room in sabins, so nobody reads it as floor area */
+    fmtSabins: m2 => `${(m2 * FT2).toFixed(imperial ? 0 : 1)}\u00a0${imperial ? '' : 'metric '}sabins`,
     /* Fixture sizes are stored in mm: "Ø1200 × 125 mm" */
     fmtSize: s => (imperial && s ? s.replace(/[\d.]+/g, n => round(n / 25.4, 1)).replace(/ mm$/, ' in') : s),
   };

@@ -49,13 +49,12 @@
   }
 
   /* Four figures, speech first: { label, value, text, bars: [[name, length 0-1, text]] }. The bars show before and after on one scale. */
-  function figures(calc, on, U) {
-    const pct = v => `${Math.round(v * 100)}%`, before = A.speech(calc.total), after = before + A.speech(calc.fixtures);
+  function figures(calc, on) {
+    const pct = v => `${Math.round(v * 100)}%`;
     const bars = (a, b, text, most = Math.max(a, b)) => [['Before', a / most, text(a)], ['After', b / most, text(b)]];
     if (!on) return [
       { label: 'Speech clarity', value: pct(calc.clarity0), text: 'The part of a voice that helps you understand it.' },
       { label: 'Reverberation', value: `${A.secs(calc.before)}\u00a0s`, text: 'How long sound lingers.' },
-      { label: 'Sound absorption', value: U.fmtAbs(before, 0), text: 'In this room now.' },
     ];
     const crowd = Math.round((1 - 10 ** (-calc.levelDrop / 10)) * 100);     // the same level drop as with this much less talk in the room
     const clearer = Math.round((Math.round(calc.clarity1 * 100) / Math.round(calc.clarity0 * 100) - 1) * 100);
@@ -63,7 +62,7 @@
       { label: 'Speech clarity', value: `+${clearer}%`, bars: bars(calc.clarity0, calc.clarity1, pct, 1), text: 'More of every voice arrives in time to understand it.' },
       { label: 'Reverberation', value: `−${Math.round(calc.reduction)}%`, bars: bars(calc.before, calc.after, t => `${A.secs(t)}\u00a0s`), text: calc.audible ? `Ideal is ${secs(calc.ideal)}, recommended ${goalText(calc)}.` : 'Too small to hear.' },
       { label: 'Room noise', value: `−${calc.levelDrop.toFixed(1)} dB`, bars: bars(100, 100 - crowd, v => `${v}%`), text: `Voices build up less, as if ${crowd}% fewer people were talking.` },
-      { label: 'Sound absorption', value: `+${A.gain(calc)}%`, bars: bars(before, after, v => U.fmtAbs(v, 0)), text: 'The room takes in more sound.' },
+      { label: 'Sound absorption', value: `+${A.gain(calc)}%`, bars: bars(100, 100 + A.gain(calc), v => `${v}%`), text: 'The room takes in more sound.' },
     ];
   }
 
