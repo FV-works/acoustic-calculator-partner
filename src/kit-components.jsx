@@ -1,231 +1,93 @@
-/* Reusable UI Kit
- *
- * Production-ready, accessible primitives for the calculator app.
- * Stack: React 18 globals (vendored); compiled by tools/build-app.mjs.
- * Convention: components register on `window` at the bottom, like ui-components.jsx.
- *
- * Design tokens come from styles.css (:root). Component styles live in kit-styles.css.
- * Every interactive primitive ships with: keyboard support, ARIA wiring,
- * loading states, edge-case guards, and reduced-motion respect.
- */
-const { useState, useEffect, useId } = React;
+/* Controls: buttons, number fields and messages. Keyboard, focus and screen reader support included.
+ * Components register on `window` at the bottom. */
+const { useState, useEffect, useId, useRef } = React;
 
-/* ── VisuallyHidden — content for assistive tech only ── */
-function VisuallyHidden({ as: Tag = 'span', children, ...rest }) {
-  return <Tag className="kit-sr-only" {...rest}>{children}</Tag>;
-}
-
-/* ── Spinner — accessible busy indicator ──
- * label is announced (role=status). Pass label="" inside an already-labelled
- * busy region (e.g. a Button) to avoid double announcements.
- */
-function Spinner({ size = 18, label = 'Loading', className = '' }) {
+/* variant: 'primary' | 'outline' | 'text'. While loading it keeps its width and cannot be clicked. */
+function Button({ variant = 'primary', loading = false, disabled = false, className = '', children, ...rest }) {
   return (
-    <span
-      className={`kit-spinner ${className}`}
-      style={{ width: size, height: size }}
-      role={label ? 'status' : undefined}
-      aria-hidden={label ? undefined : true}
-    >
-      <svg viewBox="0 0 24 24" width={size} height={size} fill="none" aria-hidden="true">
-        <circle className="kit-spinner-track" cx="12" cy="12" r="9" strokeWidth="2.5" />
-        <path className="kit-spinner-head" d="M12 3a9 9 0 0 1 9 9" strokeWidth="2.5" strokeLinecap="round" />
-      </svg>
-      {label ? <VisuallyHidden>{label}</VisuallyHidden> : null}
-    </span>
-  );
-}
-
-/* ── Button — variants, sizes, loading, icons ──
- * variant: 'primary' | 'ghost'   size: 'sm' | 'md' | 'lg'
- * When loading: shows a spinner, sets aria-busy, blocks clicks, preserves width.
- */
-function Button({
-  variant = 'primary',
-  size = 'md',
-  loading = false,
-  disabled = false,
-  type = 'button',
-  iconLeft = null,
-  iconRight = null,
-  className = '',
-  children,
-  onClick,
-  ...rest
-}) {
-  const sizeCls = size === 'sm' ? 'btn-sm' : size === 'lg' ? 'btn-lg' : '';
-  const variantCls = variant === 'ghost' ? 'btn-ghost' : 'btn-primary';
-  const isDisabled = disabled || loading;
-
-  const handleClick = e => {
-    if (isDisabled) { e.preventDefault(); return; }
-    onClick && onClick(e);
-  };
-
-  return (
-    <button
-      type={type}
-      className={`btn ${variantCls} ${sizeCls} kit-btn ${loading ? 'is-loading' : ''} ${className}`}
-      disabled={isDisabled}
-      aria-busy={loading || undefined}
-      onClick={handleClick}
-      {...rest}
-    >
-      {loading && <Spinner size={14} label="" className="kit-btn-spinner" />}
-      <span className="kit-btn-content">
-        {iconLeft && <span className="kit-btn-icon" aria-hidden="true">{iconLeft}</span>}
-        {children}
-        {iconRight && <span className="kit-btn-icon" aria-hidden="true">{iconRight}</span>}
-      </span>
+    <button type="button" className={`btn btn-${variant} ${loading ? 'is-loading' : ''} ${className}`} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
+      <span>{children}</span>
+      {loading && <i className="spinner" aria-hidden="true"></i>}
     </button>
   );
 }
 
-/* ── NumberStepper — accessible numeric control ──
- * Native-feeling spinbutton: type, arrow-step, clamp, blur-normalise.
- * Handles empty/NaN input gracefully (treats as min on blur).
- * value/onChange are controlled. label is required for a11y.
- */
-function NumberStepper({
-  value,
-  onChange,
-  min = 0,
-  max = Infinity,
-  step = 1,
-  label,
-  suffix = '',
-  id: idProp,
-  size = 'md',
-  disabled = false,
-}) {
-  const autoId = useId();
-  const id = idProp || autoId;
+/* − number + for quantities. Whole numbers only: 1,5 becomes 2, letters change nothing. */
+function NumberStepper({ value, onChange, min = 0, max = 999, label }) {
   const [raw, setRaw] = useState(String(value));
-
-  // Keep the visible field in sync when value changes from outside.
   useEffect(() => { setRaw(String(value)); }, [value]);
-
-  const clamp = n => Math.min(max, Math.max(min, n));
-
-  const commit = n => {
-    const next = clamp(Number.isFinite(n) ? n : min);
-    onChange(next);
-    setRaw(String(next));
-  };
-
-  const handleChange = e => {
-    const v = e.target.value;
-    setRaw(v);                              // allow transient empty/partial input
-    if (v === '' || v === '-') return;
-    const n = Number(v);
-    if (Number.isFinite(n)) onChange(clamp(n));
-  };
-
-  const handleBlur = () => commit(Number(raw));
-
-  const handleKeyDown = e => {
-    if (e.key === 'ArrowUp')      { e.preventDefault(); commit(clamp(Number(raw || value) + step)); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); commit(clamp(Number(raw || value) - step)); }
-  };
-
-  const atMin = value <= min;
-  const atMax = value >= max;
-  const sizeCls = size === 'sm' ? 'kit-stepper-sm' : '';
-
+  const set = n => { const next = Math.min(max, Math.max(min, n)); onChange(next); setRaw(String(next)); };
+  const onType = v => { setRaw(v); const n = window.parseNumber(v); if (Number.isInteger(n)) onChange(Math.min(max, Math.max(min, n))); };
+  const onLeave = () => { const n = window.parseNumber(raw); set(raw.trim() === '' ? min : Number.isNaN(n) ? value : Math.round(n)); };
+  const onKey = e => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); set(value + d); } };
   return (
-    <div className={`kit-stepper ${sizeCls} ${disabled ? 'is-disabled' : ''}`}>
-      <button
-        type="button"
-        className="kit-stepper-btn"
-        onClick={() => commit(clamp(value - step))}
-        disabled={disabled || atMin}
-        aria-label={`Decrease ${label}`}
-      >−</button>
-      <input
-        id={id}
-        className="kit-stepper-input"
-        type="number"
-        inputMode="numeric"
-        role="spinbutton"
-        value={raw}
-        min={min}
-        max={Number.isFinite(max) ? max : undefined}
-        step={step}
-        disabled={disabled}
-        aria-label={label}
-        aria-valuenow={value}
-        aria-valuemin={min}
-        aria-valuemax={Number.isFinite(max) ? max : undefined}
-        aria-valuetext={suffix ? `${value} ${suffix}` : undefined}
-        onChange={handleChange}
-        onBlur={handleBlur}
-        onKeyDown={handleKeyDown}
-        onFocus={e => e.target.select()}
-      />
-      <button
-        type="button"
-        className="kit-stepper-btn plus"
-        onClick={() => commit(clamp(value + step))}
-        disabled={disabled || atMax}
-        aria-label={`Increase ${label}`}
-      >+</button>
+    <div className="stepper">
+      <button type="button" onClick={() => set(value - 1)} disabled={value <= min} aria-label={`Decrease ${label}`}><Sign /></button>
+      <input type="text" inputMode="numeric" autoComplete="off" role="spinbutton" aria-label={label} aria-valuenow={value} aria-valuemin={min} aria-valuemax={max}
+        value={raw} onChange={e => onType(e.target.value)} onBlur={onLeave} onKeyDown={onKey} onFocus={e => e.target.select()} />
+      <button type="button" onClick={() => set(value + 1)} disabled={value >= max} aria-label={`Increase ${label}`}><Sign plus /></button>
+    </div>
+  );
+}
+const Sign = ({ plus }) => <svg width="14" height="14" viewBox="0 0 14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d={plus ? 'M2 7h10M7 2v10' : 'M2 7h10'} /></svg>;
+
+const Cross = () => <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" /></svg>;
+
+/* A number people type. A wrong entry stays visible with a message; the calculation keeps the last valid number.
+ * tooMuch: message above `max` (default: the allowed range). */
+function NumberField({ id, label, value, onChange, min = 0, max, whole, optional, unit = '', tooMuch, className = '' }) {
+  const [raw, setRaw] = useState(optional && !value ? '' : String(value));
+  const [error, setError] = useState('');
+  const sent = useRef(value);
+  useEffect(() => { if (Math.abs(value - sent.current) > 0.006) { sent.current = value; setRaw(optional && !value ? '' : String(value)); setError(''); } }, [value]);
+  const check = v => {
+    if (optional && v.trim() === '') return ['', 0];
+    const n = window.parseNumber(v);
+    if (Number.isNaN(n)) return [`Enter a number, for example ${whole ? 4 : 2.5}.`];
+    if (whole && !Number.isInteger(n)) return ['Whole numbers only.'];
+    if (n > max && tooMuch) return [tooMuch];
+    return n < min || n > max ? [`Between ${min} and ${max}${unit && ` ${unit}`}.`] : ['', n];
+  };
+  return (
+    <div className={`field number ${className} ${error ? 'has-error' : ''}`}>
+      <label htmlFor={id}>{label}</label>
+      <div className="number-line">
+        <input id={id} type="text" inputMode={whole ? 'numeric' : 'decimal'} autoComplete="off" value={raw} placeholder={optional ? '0' : undefined}
+          aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined}
+          onChange={e => { setRaw(e.target.value); const [wrong, n] = check(e.target.value); if (!wrong) { sent.current = n; onChange(n); } if (!wrong || error) setError(wrong); }}
+          onBlur={() => setError(check(raw)[0])} />
+        {unit && <span aria-hidden="true">{unit}</span>}
+      </div>
+      {error && <p id={`${id}-err`} className="field-error" role="alert">{error}</p>}
     </div>
   );
 }
 
-/* ── Field — labelled control wrapper ──
- * Wires label, hint and error to the child input via aria-describedby /
- * aria-invalid. Pass a single input/select as children; it is cloned with
- * the right id + ARIA. Falls back gracefully if children is not an element.
- */
-function Field({ label, hint, error, required = false, id: idProp, children }) {
-  const autoId = useId();
-  const id = idProp || autoId;
-  const hintId = hint ? `${id}-hint` : undefined;
-  const errId = error ? `${id}-err` : undefined;
-  const describedBy = [hintId, errId].filter(Boolean).join(' ') || undefined;
-
-  const child = React.isValidElement(children)
-    ? React.cloneElement(children, {
-        id,
-        'aria-describedby': describedBy,
-        'aria-invalid': error ? true : undefined,
-        'aria-required': required || undefined,
-      })
-    : children;
-
+/* Label, input and message. The input gets its id and ARIA attributes from here. */
+function Field({ label, error, required = false, id: idProp, children, className = '' }) {
+  const autoId = useId(), id = idProp || autoId;
   return (
-    <div className={`field kit-field ${error ? 'has-error' : ''}`}>
-      {label && (
-        <label className="field-label" htmlFor={id}>
-          {label}{required && <span className="kit-required" aria-hidden="true"> *</span>}
-        </label>
-      )}
-      {child}
-      {hint && !error && <div id={hintId} className="kit-field-hint">{hint}</div>}
-      {error && <div id={errId} className="kit-field-error" role="alert">{error}</div>}
+    <div className={`field ${className} ${error ? 'has-error' : ''}`}>
+      <label htmlFor={id}>{label}</label>
+      {React.cloneElement(children, { id, 'aria-required': required || undefined, 'aria-invalid': error ? true : undefined, 'aria-describedby': error ? `${id}-err` : undefined })}
+      {error && <p id={`${id}-err`} className="field-error" role="alert">{error}</p>}
     </div>
   );
 }
 
-/* ── LiveRegion — polite/assertive announcements ──
- * Mount once near the app root; update `message` to announce. Always rendered
- * (never conditionally) so SRs pick up changes reliably.
- */
-function LiveRegion({ message = '', assertive = false }) {
+/* Announces changes to screen readers. Always on the page, so they pick up every change. */
+const LiveRegion = ({ message }) => <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{message}</div>;
+
+/* Range with two handles */
+function DualRangeSlider({ min, max, step = 1, value: [lo, hi], onChange, labelMin, labelMax }) {
+  const pct = v => (max > min ? ((v - min) / (max - min)) * 100 : 0);
   return (
-    <div
-      className="kit-sr-only"
-      role={assertive ? 'alert' : 'status'}
-      aria-live={assertive ? 'assertive' : 'polite'}
-      aria-atomic="true"
-    >
-      {message}
+    <div className="range">
+      <i style={{ left: `${pct(lo)}%`, right: `${100 - pct(hi)}%` }}></i>
+      <input type="range" min={min} max={max} step={step} value={lo} onChange={e => onChange([Math.min(Number(e.target.value), hi), hi])} aria-label={labelMin} />
+      <input type="range" min={min} max={max} step={step} value={hi} onChange={e => onChange([lo, Math.max(Number(e.target.value), lo)])} aria-label={labelMax} />
     </div>
   );
 }
 
-/* ── Export to window (matches ui-components.jsx convention) ── */
-Object.assign(window, {
-  VisuallyHidden, Spinner, Button, NumberStepper, Field, LiveRegion,
-});
+Object.assign(window, { Button, Cross, NumberStepper, NumberField, Field, LiveRegion, DualRangeSlider });

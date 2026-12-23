@@ -26,10 +26,10 @@ test('unit conversion', () => {
   near(U.toLen(1), 3.28084, 1e-9); near(U.fromLen(U.toLen(8)), 8, 1e-12);
   near(U.toArea(1), 10.7639, 1e-3); near(U.toVol(1), 35.3147, 1e-3);
   assert.equal(U.fmtLen(U.fromLen(26)), '26');
-  assert.equal(U.fmtAbs(1, 2), '10.8 sabins');
+  assert.equal(U.fmtAbs(1, 2), '10.8\u00a0sabins');
   assert.equal(U.fmtSize('Ø1219 × 127 mm'), 'Ø48 × 5 in');
   const M = load('metric').Units;
-  assert.equal(M.fmtAbs(1.234, 2), '1.23 m²'); assert.equal(M.fmtSize('Ø1200 × 125 mm'), 'Ø1200 × 125 mm'); assert.equal(M.toVol(5), 5);
+  assert.equal(M.fmtAbs(1.234, 2), '1.23\u00a0m²'); assert.equal(M.fmtSize('Ø1200 × 125 mm'), 'Ø1200 × 125 mm'); assert.equal(M.toVol(5), 5);
 });
 
 test('meeting room 8 × 6 × 2.8 m, worked out by hand', () => {
@@ -42,7 +42,7 @@ test('advice: the count reaches the recommended level and one fewer does not', (
   const room = roomOf('Restaurant / café', 12, 10, 3.2);
   const big = { n: 'X', oct: [1, 1.5, 3, 4, 4.5, 5] }, n = A.countToTarget(room, [], 'B3', big, 1);
   const t = q => A.calculate(room, [{ ...big, q }], 'B3');
-  assert.ok(n > 1 && t(n).after <= t(n).target && t(n - 1).after > t(n - 1).target);
+  assert.ok(n > 1 && t(n).reached && !t(n - 1).reached);
 });
 
 test('American names: every room type still finds its materials', () => {

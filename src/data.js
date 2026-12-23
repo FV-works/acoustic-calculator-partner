@@ -145,7 +145,6 @@ window.footprintOf = function (p) {
   const nums = (p.dim || '').match(/\d+/g);
   if (!nums) return p.d ? (p.d / 1000) ** 2 : 1;
   const n = nums.map(v => v / 1000);
-  if (/^\d+ × Ø/.test(p.dim)) return n[1] ** 2;      // column: height × diameter
-  return n.length === 2 ? n[0] ** 2 : n[0] * n[1];
+  return n.length === 2 && !/^\d+ × Ø/.test(p.dim) ? n[0] ** 2 : n[0] * n[1];      // round: Ø × height · others: length × width
 };
 

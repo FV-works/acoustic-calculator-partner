@@ -1,6 +1,6 @@
 /* Quote request and report download. By default both post to Netlify Forms (forms "quote" and "report"
  * in index.html). Set `quoteEndpoint` in config.json to POST the same data as JSON to your own server or CRM. */
-const { useState: _useStateQ } = React;
+const { useState } = React;
 
 /* The field names are the headings in the mail, in this order */
 function formData(form, { contact: c, message, project, client, room, results, products }) {
@@ -76,120 +76,72 @@ async function submitReport(payload) {
 }
 window.submitQuote = window.submitQuote || submitQuote;
 
-/* ── Email validation ── */
-function isEmail(v) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v).trim());
-}
+const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v).trim());
 
-/* ── QuoteRequest ──
- * props:
- *   context  — () => ({ project, client, room, results, products })  (called at submit)
- *   onAnnounce(message) — optional, pushes a string to the app live region
- */
-function QuoteRequest({ context, onAnnounce, contact = {} }) {
-  const [name, setName]       = _useStateQ('');
-  // Filled in once for the report, not asked again here
-  const [ownEmail, setEmail]     = _useStateQ(null);
-  const [ownCompany, setCompany] = _useStateQ(null);
-  const email = ownEmail ?? contact.email ?? '', company = ownCompany ?? contact.company ?? '';
-  const [message, setMessage] = _useStateQ('');
-  const [touched, setTouched] = _useStateQ(false);
-  const [status, setStatus]   = _useStateQ('idle');        // idle | submitting | success | error
-  const [errMsg, setErrMsg]   = _useStateQ('');
+/* One form, two buttons: a quote needs a name and an email address, the report only an email address.
+ * details/onDetails = what the visitor typed, kept by the app · context() = room, results and fixtures · onReport() makes the PDF */
+function NextStep({ details, onDetails, context, onReport, onAnnounce }) {
+  const [asked, setAsked] = useState(null);             // the button that was clicked: decides which fields are required
+  const [quote, setQuote] = useState('idle'), [report, setReport] = useState('idle');      // idle | busy | done | error
+  const { name, email, company, message, project, client } = details;
+  const set = key => e => { onDetails({ ...details, [key]: e.target.value }); if (quote === 'done') setQuote('idle'); };
+  const missing = kind => ({
+    name: kind === 'quote' && !name.trim() ? 'Enter your name.' : '',
+    email: kind && !isEmail(email) ? 'Enter an email address, for example jane@studio.com.' : '',
+  });
+  const errors = missing(asked);
+  const ready = kind => {
+    setAsked(kind);
+    const wrong = missing(kind), first = wrong.name ? 'contact-name' : wrong.email ? 'contact-email' : null;
+    if (first) document.getElementById(first).focus();
+    return !first;
+  };
+  const contact = { name: name.trim(), email: email.trim(), company: company.trim() };
 
-  const nameErr  = touched && !name.trim() ? 'Please enter your name.' : '';
-  const emailErr = touched && !isEmail(email) ? 'Please enter a valid email address.' : '';
-  const canSubmit = name.trim() && isEmail(email) && status !== 'submitting';
-
-  const announce = msg => { onAnnounce && onAnnounce(msg); };
-
-  const handleSubmit = async e => {
+  const sendQuote = async e => {
     e.preventDefault();
-    setTouched(true);
-    if (!name.trim() || !isEmail(email)) {
-      announce('Please correct the highlighted fields.');
-      return;
-    }
-    const ctx = typeof context === 'function' ? context() : (context || {});
-    const payload = {
-      contact: { name: name.trim(), email: email.trim(), company: company.trim() },
-      message: message.trim(),
-      ...ctx,
-      submittedAt: new Date().toISOString(),
-    };
-    setStatus('submitting');
-    setErrMsg('');
-    announce('Sending your request…');
+    if (!ready('quote')) return;
+    setQuote('busy'); onAnnounce('Sending your request.');
     try {
-      const res = await window.submitQuote(payload);
+      const res = await window.submitQuote({ contact, message: message.trim(), ...context(), submittedAt: new Date().toISOString() });
       if (!res || res.ok === false) throw new Error('Submission rejected');
-      setStatus('success');
-      announce('Request sent. We will be in touch shortly.');
-    } catch (err) {
-      setStatus('error');
-      setErrMsg(`Something went wrong sending your request. Please try again, or email ${window.CONFIG.email}.`);
-      announce('Sending failed. Please try again.');
-    }
+      setQuote('done'); setAsked(null); onAnnounce('Request sent. We will get back to you shortly.');
+    } catch (err) { setQuote('error'); onAnnounce('Your request was not sent. Please try again.'); }
+  };
+  const download = async () => {
+    if (!ready('report')) return;
+    setReport('busy'); onAnnounce('Making your report.');
+    try {
+      await onReport();
+      setReport('done'); setAsked(null); onAnnounce('Report downloaded.');
+      submitReport({ contact: { email: contact.email, company: contact.company }, ...context() });
+    } catch (err) { setReport('error'); onAnnounce('The report could not be made. Please try again.'); }
   };
 
-  if (status === 'success') {
-    return (
-      <div className="no-print quote-flow quote-success" role="status">
-        <div className="quote-success-mark" aria-hidden="true">✓</div>
-        <div>
-          <div className="quote-success-title">Request sent</div>
-          <div className="quote-success-text">
-            Thanks{name.trim() ? `, ${name.trim().split(' ')[0]}` : ''}. Your room details and selected fixtures
-            were included. We will get back to you shortly. Meanwhile you can download the report above.
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <form className="no-print quote-flow" onSubmit={handleSubmit} noValidate aria-labelledby="quote-heading">
-      <div className="t-section-label">Next step</div>
-      <h2 id="quote-heading" style={{ fontSize:20, fontWeight:300, color:'var(--text)', marginBottom:4 }}>
-        Request a quote
-      </h2>
-      <p style={{ fontSize:13, color:'var(--text-sec)', marginBottom:18, lineHeight:1.6 }}>
-        Get a fixture proposal and pricing for this exact result. Your room and selection are sent along automatically.
-      </p>
-
-      <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:14 }}>
-        <Field label="Your name" required error={nameErr}>
-          <input className="field-input" type="text" autoComplete="name"
-            value={name} onChange={e => setName(e.target.value)}
-            onBlur={() => setTouched(true)} placeholder="Jane Doe" />
-        </Field>
-        <Field label="Email" required error={emailErr}>
-          <input className="field-input" type="email" autoComplete="email" inputMode="email"
-            value={email} onChange={e => setEmail(e.target.value)}
-            onBlur={() => setTouched(true)} placeholder="jane@studio.com" />
-        </Field>
+    <form className="next-step" id="next-step" onSubmit={sendQuote} noValidate aria-labelledby="next-title">
+      <h2 id="next-title">Get a quote or the report</h2>
+      <p>Your room and fixtures are sent along, so you only fill in who you are.</p>
+      <div className="form-pair">
+        <Field label="Name" id="contact-name" error={errors.name}><input type="text" autoComplete="name" value={name} onChange={set('name')} /></Field>
+        <Field label="Email" id="contact-email" required error={errors.email}><input type="email" autoComplete="email" inputMode="email" value={email} onChange={set('email')} /></Field>
       </div>
-      <Field label="Company / studio" hint="Optional, helps us tailor the proposal.">
-        <input className="field-input" type="text" autoComplete="organization"
-          value={company} onChange={e => setCompany(e.target.value)} placeholder="Optional" />
-      </Field>
-      <Field label="Anything we should know?" hint="Optional: timeline, budget range, specific spaces.">
-        <textarea className="field-input" rows={3} style={{ resize:'vertical', minHeight:64 }}
-          value={message} onChange={e => setMessage(e.target.value)} placeholder="Optional" />
-      </Field>
-
-      {status === 'error' && (
-        <div className="kit-field-error" role="alert" style={{ marginBottom:12 }}>{errMsg}</div>
-      )}
-
-      <Button type="submit" variant="primary" size="lg" loading={status === 'submitting'} disabled={!canSubmit}>
-        Send request
-      </Button>
-      <p style={{ fontSize:12, color:'var(--text-sec)', marginTop:10 }}>
-        We use your details only to respond to this request. <a href={window.CONFIG.privacyUrl} target="_blank" rel="noopener noreferrer">Privacy policy</a>
-      </p>
+      <Field label="Company (optional)"><input type="text" autoComplete="organization" value={company} onChange={set('company')} /></Field>
+      <div className="form-pair">
+        <Field label="Project (optional)"><input type="text" value={project} onChange={set('project')} /></Field>
+        <Field label="Client (optional)"><input type="text" value={client} onChange={set('client')} /></Field>
+      </div>
+      <Field label="Message (optional)"><textarea rows="2" value={message} onChange={set('message')} /></Field>
+      <div className="form-buttons">
+        {quote === 'done' ? <p className="sent"><b>Request sent.</b> We will get back to you shortly.</p>
+          : <Button type="submit" loading={quote === 'busy'}>Request a quote</Button>}
+        <Button variant="outline" loading={report === 'busy'} onClick={download}>Download report (PDF)</Button>
+      </div>
+      {quote === 'error' && <p className="field-error" role="alert">Your request was not sent. Please try again, or email <a href={`mailto:${window.CONFIG.email}`}>{window.CONFIG.email}</a>.</p>}
+      {report === 'error' && <p className="field-error" role="alert">The report could not be made. Please try again.</p>}
+      <p className="privacy">We receive these details with your calculation and may contact you about it. <a href={window.CONFIG.privacyUrl} target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
     </form>
   );
 }
 
-Object.assign(window, { submitReport, submitQuote, QuoteRequest, isEmail });
+Object.assign(window, { NextStep });

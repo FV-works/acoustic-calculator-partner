@@ -22,12 +22,15 @@
   const PLACEMENT = 1.10;
   const placed = (oct, q) => oct.map(v => v * q * PLACEMENT);
 
-  /* Absorption of the room itself, per part and in total */
-  function roomAbsorption({ l, w, h, floor, walls, ceiling, furnishing, extras = [] }) {
-    const vol = l * w * h, floorArea = l * w, wallArea = 2 * h * (l + w);
+  /* Absorption of the room itself, per part and in total.
+   * panels = { area, oct }: wall panels take the place of the wall behind them, up to the whole wall area.
+   * A covered wall never absorbs less than the bare one. */
+  function roomAbsorption({ l, w, h, floor, walls, ceiling, furnishing, panels = { area: 0, oct: zero() }, extras = [] }) {
+    const vol = l * w * h, floorArea = l * w, wallArea = 2 * h * (l + w), covered = Math.min(panels.area, wallArea);
     const parts = {
       floor: scale(floor, floorArea),
-      walls: scale(walls, wallArea),
+      walls: scale(walls, wallArea - covered),
+      panels: scale(walls.map((a, i) => Math.max(a, panels.oct[i])), covered),
       ceiling: scale(ceiling, floorArea),
       furnishing: scale(furnishing, floorArea),
       extras: add(zero(), ...extras),          // m² per item, already multiplied by quantity
@@ -37,6 +40,13 @@
   }
 
   const reverberation = (vol, absorption) => absorption.map(a => K * vol / Math.max(a, 0.01));
+
+  /* Times have two decimals below 1 s and one decimal from 1 s. Levels are judged on the number people see:
+   * 0.87 s against a limit of 0.87 s is reached. */
+  const decimals = t => (t < 0.995 ? 2 : 1);
+  const shown = t => +t.toFixed(decimals(t));
+  const secs = t => (t > 6 ? '>6.0' : t.toFixed(decimals(t)));
+  const reached = (t, limit) => shown(t) <= shown(limit);
 
   /* Recommended value per room type, after DIN 18041:2016.
    * Group A (speech rooms): T = a·lg V − b.
@@ -76,20 +86,18 @@
     return add(scale(main, rest / total), ...extra.map(x => scale(x.a, side(x.s) / total)));
   }
 
-  /* How the result compares with the ideal and recommended values */
+  /* How the result compares with the ideal and recommended values. The sentences are in wording.js. */
   function rate(t, [lo, hi], ideal = 0) {
-    if (t < lo) return { key: 'dry', text: 'Drier than needed', level: 'warn' };
-    const r = t / hi;
-    if (t <= ideal * 1.0001) return { key: 'ideal', text: 'Ideal level', level: 'ok' };
-    if (r <= 1.0001) return { key: 'target', text: 'Acceptable level', level: 'ok' };
-    if (r <= 1.1)  return { key: 'near', text: 'Almost there', level: 'warn' };
-    if (r <= 1.5)  return { key: 'above', text: 'Too reverberant', level: 'warn' };
-    return { key: 'far', text: 'Far too reverberant', level: 'bad' };
+    if (shown(t) < shown(lo)) return 'dry';
+    if (reached(t, ideal)) return 'ideal';
+    if (reached(t, hi)) return 'target';
+    const r = shown(t) / shown(hi);
+    return r <= 1.1 ? 'near' : r <= 1.5 ? 'above' : 'far';
   }
 
-  /* Early-to-late energy ratio for speech, ideal diffuse field, dB */
-  const clarity = t => 10 * Math.log10(Math.exp(0.691 / t) - 1);
-
+  /* Speech clarity: the share of a voice that arrives within 50 milliseconds and helps to understand it
+   * (definition D50, ISO 3382-1), for sound that spreads evenly. The rest is echo. */
+  const clarity = t => 1 - Math.exp(-0.691 / t);
 
   function calculate(room, fixtures, use) {
     const r = roomAbsorption(room);
@@ -111,8 +119,8 @@
       reduction: (1 - after / before) * 100,
       audible: 1 - after / before >= JND,
       levelDrop: 10 * Math.log10(speech(total) / speech(r.total)),
-      c0: clarity(before), c1: clarity(after),
-      rating: rate(after, [low, goal], ideal),
+      clarity0: clarity(before), clarity1: clarity(after),
+      rating: rate(after, [low, goal], ideal), reached: reached(after, goal),
       warnings,
     };
   }
@@ -123,11 +131,8 @@
     // footprint 0 = count only, whether or not it fits the ceiling
     const max = footprint ? Math.min(200, Math.floor(0.35 * room.l * room.w / Math.max(footprint, 0.05))) : 999;
     const base = calculate(room, fixtures, use);
-    if (base.after <= base[level]) return 0;
-    const ok = q => {
-      const t = reverberation(base.vol, add(base.sum, placed(product.oct, q)));
-      return speech(t) <= base[level];
-    };
+    if (reached(base.after, base[level])) return 0;
+    const ok = q => reached(speech(reverberation(base.vol, add(base.sum, placed(product.oct, q)))), base[level]);
     if (max < 1 || !ok(max)) return null;
     let lo = 0, hi = max;
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ok(m)) hi = m; else lo = m; }
@@ -137,7 +142,7 @@
   /* How much more sound the room absorbs with the fixtures, in % */
   const gain = calc => Math.round(speech(calc.fixtures) / speech(calc.total) * 100);   // total = room without fixtures
 
-  const api = { gain, BANDS, USES, AIR, add, scale, speech, PLACEMENT, placed, PRACTICAL, mixWalls, roomAbsorption, reverberation, target, range, rate, clarity, calculate, countToTarget };
+  const api = { gain, BANDS, WEIGHT, USES, AIR, add, scale, speech, PLACEMENT, placed, PRACTICAL, mixWalls, roomAbsorption, reverberation, shown, secs, reached, target, range, rate, clarity, calculate, countToTarget };
   root.Acoustics = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
