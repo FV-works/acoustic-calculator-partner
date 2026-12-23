@@ -67,18 +67,6 @@
     ];
   }
 
-  /* ── The sentence someone says, with its echo behind it ──
-   * Every letter lingers as long as sound does in the room, at the pace of normal speech, on the same scale before and after.
-   * Returns { size, trail: [[shift, opacity, time], ...] } for a line of `width`; em = width of the sentence at font size 1; longest = time without fixtures. */
-  const PACE = 12, HEARD = .62;        // letters per second · the last part of the echo is too soft to notice
-  function echo(sentence, em, width, time, longest, ideal, max = 72) {
-    const letter = em / sentence.length, cap = t => Math.min(t, 4);
-    const size = Math.min(max, width / (em + PACE * letter * cap(longest) * HEARD * .85)), end = cap(time) * HEARD, step = Math.max(.016, end / 90);
-    const strength = (.06 + .1 * Math.min(1, Math.max(0, (time / ideal - 1) / .9)) * time / longest) * step / .016, trail = [];
-    for (let t = step; t < end; t += step) trail.unshift([t * PACE * letter * size, +(strength * (1 - t / end) ** 1.6).toFixed(4), +t.toFixed(3)]);
-    return { size, trail };
-  }
-
   /* Notes that apply to this room */
   const NOTES = {
     absorbent: 'This room already absorbs a lot of sound. The formula is less accurate here, so treat the result as a guide.',
@@ -97,5 +85,5 @@
     `This is an estimate. Room shape, placement and actual finishes can shift the result; a difference of around 20% is normal in practice. The result assumes ideal placement, above or close to where people talk.`,
   ];
 
-  window.Wording = { EXPLAIN, RINGS, goalText, idealNote, roomText, calm, status, headline, figures, echo, notes, METHOD, MIX };
+  window.Wording = { EXPLAIN, RINGS, goalText, idealNote, roomText, calm, status, headline, figures, notes, METHOD, MIX };
 })();

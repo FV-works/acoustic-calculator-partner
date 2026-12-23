@@ -24,7 +24,7 @@ function useGlide(value, ms = 600) {
 function useWidth(start) {
   const ref = useRef(null), [width, setWidth] = useState(start);
   useEffect(() => {
-    const watch = new ResizeObserver(([e]) => setWidth(Math.max(120, Math.floor(e.contentRect.width))));
+    const watch = new ResizeObserver(([e]) => setWidth(Math.max(40, Math.floor(e.contentRect.width))));
     watch.observe(ref.current);
     return () => watch.disconnect();
   }, []);
@@ -40,11 +40,11 @@ const Canvas = ({ width, height, k, x = 0, y = 0, children, ...rest }) => (
   <svg width={width} height={height} {...rest}><g transform={`translate(${x} ${height - y}) scale(${k} ${-k})`} fill="none" strokeLinejoin="round" strokeLinecap="round">{children}</g></svg>
 );
 
-/* The room in perspective. time = seconds of reverberation (0 = no rings) · level = how loud the echo still is (0-1) · dims = show the size · tall = most pixels high */
-function RoomDrawing({ room, type, fixtures = NONE, finishes, time = 0, level = 1, calm, dims, tall = 420 }) {
+/* The room in perspective. time = seconds of reverberation (0 = no rings) · level = how loud the echo still is (0-1) · dims = show the size. It is as wide as its box, see --tall in result-styles.css */
+function RoomDrawing({ room, type, fixtures = NONE, finishes, time = 0, level = 1, calm, dims }) {
   const [ref, width] = useWidth(480), glide = useGlide(Math.min(time, 6));
   const scene = useMemo(() => S.scene({ ...room, scene: window.ROOM_PRESETS[type].scene, fixtures, finishes, panels: room.panels.area / (2 * room.h * (room.l + room.w)) }), [room, type, fixtures, finishes]);
-  const side = dims ? 62 : 2, below = dims ? 30 : 1, k = Math.min((width - side) / scene.W, tall / scene.H), w = scene.W * k, h = scene.H * k;
+  const side = dims ? 62 : 2, below = dims ? 30 : 1, k = (width - side) / scene.W, w = scene.W * k, h = scene.H * k;
   const back = useMemo(() => <Shapes list={scene.back} k={k} />, [scene, k]), items = useMemo(() => <Shapes list={scene.items} k={k} />, [scene, k]);
   const text = m => `${U.fmtLen(m)} ${U.len}`, [cx, cy] = scene.corner, turn = -Math.atan2(cy, cx - scene.W) * 180 / Math.PI + 180;
   return (
@@ -61,23 +61,6 @@ function RoomDrawing({ room, type, fixtures = NONE, finishes, time = 0, level = 
           </g>
         )}
       </Canvas>
-    </div>
-  );
-}
-
-/* What someone says in this room, with the echo behind it. longest = the longest time on the page, so all sentences have one scale */
-const measure = text => { const c = document.createElement('canvas').getContext('2d'); c.font = '400 100px Outfit'; return c.measureText(text).width / 100; };
-function Sentence({ text, time, longest, ideal, calm }) {
-  const [ref, width] = useWidth(600), [em, setEm] = useState(() => measure(text));
-  useEffect(() => { let on = true; document.fonts.ready.then(() => on && setEm(measure(text))); return () => { on = false; }; }, [text]);
-  const { size, trail } = window.Wording.echo(text, em, width, time, longest, ideal);
-  return (
-    <div className={`sentence ${calm ? 'calm' : ''}`} ref={ref}>
-      <span className="sr-only">“{text}”</span>
-      <svg width={width} height={Math.ceil(size * 1.3)} style={{ fontSize: size }} aria-hidden="true">
-        <text y={size}>{text}</text>
-        {trail.map(([x, opacity, at]) => <text key={at} className="lingers" x={x} y={size} opacity={opacity} style={{ '--at': `${at}s` }}>{text}</text>)}
-      </svg>
     </div>
   );
 }
@@ -102,4 +85,4 @@ function Picture({ parts, soft, wide = TILE, group }) {
 /* The people and furniture of a room type */
 const TypePicture = ({ type }) => { const { scene } = window.ROOM_PRESETS[type]; return <Picture group={scene} wide={96} parts={window.DrawingParts.SETTINGS[scene].group(3.5, true).parts} />; };
 
-Object.assign(window, { RoomDrawing, Sentence, Swatch, TypePicture, useWidth });
+Object.assign(window, { RoomDrawing, Swatch, TypePicture, useWidth });

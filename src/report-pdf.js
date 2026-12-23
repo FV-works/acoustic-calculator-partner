@@ -3,7 +3,7 @@
 (function () {
   const A = window.Acoustics, U = window.Units, W = window.Wording, C = window.CONFIG, secs = A.secs;
   const LETTER = C.paper === 'letter', PW = LETTER ? 612 : 595.28, PH = LETTER ? 792 : 841.89;   // points
-  const M = 44, CW = PW - 2 * M, BOTTOM = PH - 58;
+  const M = 44, CW = PW - 2 * M, BOTTOM = PH - 50;
   /* Colours come from the stylesheet */
   const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const color = name => (name[0] === '#' ? name : css(`--draw-${name}`) || css(`--${name}`));
@@ -78,7 +78,7 @@
     /* A new page when `h` points no longer fit */
     s.need = h => { if (s.y + h > BOTTOM) { doc.addPage(); s.y = M + 8; } };
     /* Title of a part, kept together with the first `follow` points below it */
-    s.title = (text, follow) => { if (s.y > M + 8) s.y += 30; s.need(24 + follow); s.text(text, M, s.y + 12, { size: 15 }); s.y += 28; };
+    s.title = (text, follow) => { if (s.y > M + 8) s.y += 26; s.need(24 + follow); s.text(text, M, s.y + 12, { size: 15 }); s.y += 28; };
     return s;
   }
 
@@ -87,18 +87,7 @@
     else s.text(C.brand, M, M + 12, { size: 18 });
     let y = M + 4;
     [[d.project, 'ink'], [d.client, 'muted'], [`Acoustic report, ${d.date}`, 'muted']].forEach(([t, ink]) => { if (t) y += LATIN.test(t) ? s.text(t, PW - M, y, { size: 9.5, ink, align: 'right', width: 280, most: 1 }) : s.drawn(t, PW - M, y, 9.5, ink, 280); });
-    s.y = M + 78;
-  }
-
-  /* What someone says in the room: the words as text, and their echo as a picture over it */
-  function sentence(s, doc, d, text, x, y, width, time, calm) {
-    const { size, trail } = W.echo(text, s.widthOf(text, 100) / 100, width, time, d.calc.before, d.calc.ideal, 34), k = 3, w = PW - x, h = size * 1.4;
-    const c = document.createElement('canvas'), g = c.getContext('2d');
-    c.width = w * k; c.height = h * k;
-    g.font = `400 ${size * k}px Outfit`; g.fillStyle = color(calm ? 'calm' : 'echo');
-    trail.forEach(([dx, o]) => { g.globalAlpha = o; g.fillText(text, dx * k, size * k); });
-    s.text(text, x, y, { size });
-    doc.addImage(c.toDataURL('image/png'), 'PNG', x, y - size, w, h, undefined, 'FAST');
+    s.y = M + 70;
   }
 
   function result(s, doc, d) {
@@ -106,26 +95,23 @@
     s.y += s.text(d.status.verdict, M, s.y, { size: 34, lead: 1.1 }) - 8;
     s.y += s.text(W.headline(calc, d.type, on), M, s.y, { size: 12.5, ink: 'muted', width: 420, lead: 1.42 });
     /* Before and after, or only the room today */
-    const gap = 28, w = (CW - gap) / 2, { room } = d, { line, scene: kind } = window.ROOM_PRESETS[d.type];
+    const gap = 28, w = (CW - gap) / 2, { room } = d, kind = window.ROOM_PRESETS[d.type].scene;
     const scene = fixtures => window.RoomScene.scene({ l: room.l, w: room.w, h: room.h, scene: kind, finishes: d.finishes, fixtures, panels: room.panels.area / calc.wallArea });
     const states = [{ scene: scene([]), calm: W.calm(calc, calc.before), time: calc.before, label: on ? 'before' : 'now' }];
     if (on) states.push({ scene: scene(d.chosen), calm: d.status.calm, time: calc.after, label: `with ${C.brand}` });
-    const [{ scene: { W: wide, H: high } }] = states, k = Math.min(w / wide, (LETTER ? 118 : 138) / high), h = high * k, top = s.y + 8, row = 48;
-    const low = on ? 0 : Math.min(54, h - 50), band = h + 124 - low + states.length * row;      // one drawing: the number stands beside it
+    const [{ scene: { W: wide, H: high } }] = states, k = Math.min(w / wide, (LETTER ? 88 : 116) / high), h = high * k, top = s.y + 8;
+    const low = on ? 0 : Math.min(54, h - 50), band = h + 112 - low;      // one drawing: the number stands beside it
     s.box(0, top, PW, band, 'mist');
     states.forEach(({ scene: sc, calm, time, label }, i) => {
-      const x = M + i * (w + gap), y = top + 26 + h, nx = on ? x : M + w + gap, ny = on ? y + 50 : top + 60, number = { size: 46, style: 'light', charSpace: -1.4 };
+      const x = M + i * (w + gap), y = top + 22 + h, nx = on ? x : M + w + gap, ny = on ? y + 50 : top + 56, number = { size: 46, style: 'light', charSpace: -1.4 };
       s.paths(window.RoomScene.layers(sc, time, calm, time / calc.before), x, y, k);
       s.text(secs(time), nx - 2, ny, number);
       const beside = nx + s.widthOf(secs(time), 46, 'light') - 1.4 * secs(time).length + 10;
       s.text('seconds', beside, ny - 14, { size: 10.5, ink: 'muted' }); s.text(label, beside, ny - 1, { size: 10.5, ink: 'muted' });
       if (!on) s.text(d.status.title, nx, ny + 34, { size: 15 }), s.text(d.status.text, nx, ny + 52, { size: 10.5, ink: 'muted', width: w });
       if (!i) s.text(W.RINGS, M, y + 72 - low, { size: 8.5, ink: 'muted' });
-      const at = y + 122 - low + i * row;
-      s.text(label[0].toUpperCase() + label.slice(1), M, at - 7, { size: 10, ink: 'muted' });
-      sentence(s, doc, d, line, M + 84, at, CW - 84, time, calm);
     });
-    s.y = top + band + 32;
+    s.y = top + band + 28;
     const list = W.figures(calc, on, U), col = CW / list.length, small = { size: 8.5, ink: 'muted' };
     s.y += Math.max(...list.map((f, i) => {
       const x = M + i * col, right = x + col - 18; let y = 44;
@@ -158,23 +144,24 @@
   }
 
   function fixtures(s, doc, d, photos) {
-    const cols = 3, gap = 18, w = (CW - gap * (cols - 1)) / cols, ph = w * 2 / 3, rowH = ph + 82;
-    s.title('Fixtures', rowH);
+    const cols = 3, gap = 18, w = (CW - gap * (cols - 1)) / cols, ph = LETTER ? 78 : w * 2 / 3, pw = ph * 1.5, rowH = ph + 82;
+    const room = i => (i + cols < d.chosen.length ? rowH : ph + 84);      // the last row keeps the total with it
+    s.title('Fixtures', room(0));
     d.chosen.forEach((p, i) => {
       const c = i % cols, x = M + c * (w + gap);
-      if (!c) { if (i) s.y += rowH; s.need(rowH); }
-      if (photos[i]) doc.addImage(photos[i], 'JPEG', x, s.y, w, ph);
+      if (!c && i) { s.y += rowH; s.need(room(i)); }
+      if (photos[i]) doc.addImage(photos[i], 'JPEG', x, s.y, pw, ph);
       else { // no photo: the line drawing
-        s.box(x, s.y, w, ph, 'photo');
-        const { sizeOf, fixture } = window.DrawingParts, z = sizeOf(p), k = Math.min(w * .7 / z.w, ph * .7 / z.h), f = fixture(p, w / 2 / k, (ph + z.h * k) / 2 / k);
+        s.box(x, s.y, pw, ph, 'photo');
+        const { sizeOf, fixture } = window.DrawingParts, z = sizeOf(p), k = Math.min(pw * .7 / z.w, ph * .7 / z.h), f = fixture(p, pw / 2 / k, (ph + z.h * k) / 2 / k);
         s.paths([{ d: f.outline, fill: 'felt', stroke: 'lamp', px: 1.2 }, { d: f.lines.flat(), stroke: 'lamp', px: .6 }].filter(q => q.d.length), x, s.y + ph, k);
       }
-      const y = s.y + ph + 16;
-      s.text(`${p.q}× ${window.displayName(p.n)}`, x, y, { size: 11, style: 'semibold', width: w, most: 1 });
+      const y = s.y + ph + 16, name = `${p.q}× ${window.displayName(p.n)}`;
+      s.text(name, x, y, { size: 11 * Math.min(1, w / s.widthOf(name, 11, 'semibold')), style: 'semibold' });      // a long name gets smaller
       [window.getProductDimension(p), window.lightOf(window.specsOf(p)), `${U.fmtAbs(p.eq, 2)} each, ${U.fmtAbs(p.q * A.speech(p.oct))} together`]
         .forEach((t, n) => s.text(t, x, y + 14 + n * 12.5, { size: 9, ink: 'muted' }));
     });
-    s.y += rowH - 6; s.need(24);
+    s.y += ph + 66;
     s.line(M, s.y, PW - M, s.y, 'ink', .8);
     s.text('Total with ideal placement', M, s.y + 16, { size: 10.5, style: 'semibold' });
     s.text(U.fmtAbs(A.speech(d.calc.fixtures)), PW - M, s.y + 16, { size: 10.5, style: 'semibold', align: 'right' });

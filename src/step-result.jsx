@@ -3,12 +3,12 @@ const A = window.Acoustics, W = window.Wording, BRAND = window.CONFIG.brand;
 const NONE = [];
 
 function StepResult({ calc, room, finishes, type, chosen, count, notes, rows, form, onFixtures, onForm }) {
-  const on = chosen.length > 0, now = W.status(calc, on), line = window.ROOM_PRESETS[type].line;
+  const on = chosen.length > 0, now = W.status(calc, on);
   /* The same room twice: how long a voice lingers without and with fixtures */
   const states = [{ label: on ? 'before' : 'now', time: calc.before, fixtures: NONE, calm: W.calm(calc, calc.before) }];
   if (on) states.push({ label: `with ${BRAND}`, time: calc.after, fixtures: chosen, calm: now.calm });
   return (
-    <main className="result">
+    <main className="result" style={{ '--ratio': window.RoomScene.ratio(room) }}>
       <header className="result-head">
         <h1 data-step-title tabIndex={-1}>{now.verdict}</h1>
         <div className="result-intro">
@@ -32,10 +32,6 @@ function StepResult({ calc, room, finishes, type, chosen, count, notes, rows, fo
             </figure>
           ))}
           {!on && <div className="empty"><h2>{now.title}</h2><p>{now.text}</p><Button onClick={onFixtures}>Choose fixtures</Button></div>}
-        </div>
-        <div className="heard">
-          <h2>How speech sounds in this room</h2>
-          {states.map(s => <div key={s.label}><p>{s.label[0].toUpperCase() + s.label.slice(1)}</p><Sentence text={line} time={s.time} longest={calc.before} ideal={calc.ideal} calm={s.calm} /></div>)}
         </div>
       </section>
       <Figures calc={calc} on={on} />

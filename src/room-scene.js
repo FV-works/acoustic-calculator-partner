@@ -150,8 +150,10 @@
   /* The rings as they are drawn: red while there is too much echo, green when it is under control. time = 0: none */
   const voice = (s, time, calm, level) => rings(s, time, calm ? 1 : level).map(r => ({ ...r, stroke: calm ? 'calm' : 'echo', px: 1.4, voice: true }));
   const frame = s => ({ d: rect(0, 0, s.W, s.H), stroke: 'ink', px: 1.6 });
+  /* Width of the drawing divided by its height. The style sheet uses it to fit the drawing to the height of the window */
+  const ratio = ({ l, w, h }) => Math.min(l, w, h * WIDEST) / h;
   /* The whole drawing as one list of paths, back to front */
   const layers = (s, time = 0, calm = false, level = 1) => [...s.back, ...voice(s, time, calm, level), ...s.items, frame(s)];
 
-  window.RoomScene = { scene, layers, voice, frame, place, LOOKS };
+  window.RoomScene = { scene, ratio, layers, voice, frame, place, LOOKS };
 })();

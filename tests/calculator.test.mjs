@@ -49,7 +49,7 @@ test('American names: every room type still finds its materials', () => {
   const us = load('imperial', 'en-US');
   assert.ok(us.WALL_MATERIALS['Drywall (standard)'] && us.ROOM_PRESETS['Cafeteria / break room']);
   const names = ['FLOOR_MATERIALS', 'WALL_MATERIALS', 'CEILING_MATERIALS', 'ROOM_PRESETS'].flatMap(d => Object.keys(us[d]));
-  const texts = [...Object.values(us.LOOKS).flat(), ...Object.values(us.ROOM_PRESETS).flatMap(p => [p.text, p.why, p.line])];
+  const texts = [...Object.values(us.LOOKS).flat(), ...Object.values(us.ROOM_PRESETS).flatMap(p => [p.text, p.why])];
   assert.ok(![...names, ...texts].some(n => /plasterboard|sand-lime|underlay|canteen|theatre|centre|colour|metre/i.test(n)));
   for (const [k, p] of Object.entries(us.ROOM_PRESETS)) {
     assert.ok(us.FLOOR_MATERIALS[p.fl] && us.CEILING_MATERIALS[p.cl] && us.WALL_MATERIALS[p.wl], k);

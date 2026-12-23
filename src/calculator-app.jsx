@@ -121,11 +121,11 @@ function App() {
 
   /* Step 1 only tells what the room needs. How it sounds now is not known until the finishes are set. */
   const stage = (
-    <aside className="stage" aria-label={step === 1 ? 'Your room' : 'Live result'}>
+    <aside className={`stage ${step === 3 ? 'pick' : ''}`} style={{ '--ratio': window.RoomScene.ratio(room) }} aria-label={step === 1 ? 'Your room' : 'Live result'}>
       <div className="stage-in">
         <div className="stage-draw">
-          <RoomDrawing room={room} type={rt} fixtures={step === 1 ? NONE : chosen} finishes={step === 1 ? undefined : finishes} time={step === 1 ? 0 : calc.after} level={calc.after / calc.before} calm={status.calm} dims />
-          {step > 1 && <p className="legend"><i className={status.calm ? 'calm' : ''}></i>{W.RINGS}</p>}
+          <RoomDrawing room={room} type={rt} fixtures={step === 1 ? NONE : chosen} finishes={step === 1 ? undefined : finishes} time={step === 1 ? 0 : calc.after} level={calc.after / calc.before} calm={status.calm} dims={step < 3} />
+          {step === 2 && <p className="legend"><i className={status.calm ? 'calm' : ''}></i>{W.RINGS}</p>}
         </div>
         <div className="stage-read">{step === 1 ? <RoomGoal type={rt} calc={calc} /> : <><TimeScale calc={calc} on={on} calm={status.calm} /><Status {...status} /></>}</div>
         {step === 3 && (
@@ -176,7 +176,7 @@ function App() {
       {/* Narrow screens: the time and the next step stay in view */}
       <div className={`bar ${status.calm ? 'calm' : ''}`}>
         {step === 1 ? <p><b>{W.goalText(calc)}</b> <span>Recommended</span></p> : <p><b>{secs(calc.after)} s</b> <span>{status.title}</span></p>}
-        {step < 4 ? <Button onClick={() => goTo(step + 1)} aria-label={STEPS[step - 1][1]}>{STEPS[step][0]}</Button> : <Button onClick={() => toForm('contact-name')}>Quote or report</Button>}
+        {step < 4 ? <Button onClick={() => goTo(step + 1)} aria-label={STEPS[step - 1][1]}>{step < 3 ? 'Next' : 'Result'}</Button> : <Button onClick={() => toForm('contact-name')}>Quote or report</Button>}
       </div>
     </div>
   );

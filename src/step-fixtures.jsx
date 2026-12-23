@@ -90,7 +90,7 @@ function StepFixtures({ catalog: c, qty, left, onQty }) {
 }
 
 function Selection({ chosen, calc, onQty, onClear }) {
-  if (!chosen.length) return null;
+  if (!chosen.length) return <section className="selection"><h2>Your fixtures</h2><p>None yet. Pick a number on a fixture to add it.</p></section>;
   return (
     <section className="selection" aria-label="Your fixtures">
       <h2>Your fixtures <button type="button" className="link" onClick={onClear}>Remove all</button></h2>
