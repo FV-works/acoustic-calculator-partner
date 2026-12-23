@@ -14,7 +14,7 @@
   /* American names for materials and rooms; the British name stays the key in data.js */
   const TERMS = [['Plasterboard', 'Drywall'], ['plasterboard', 'drywall'], ['Concrete / sand-lime brick', 'Concrete / calcium silicate brick'],
     ['Fixed carpet', 'Wall-to-wall carpet'], ['carpet + underlay', 'carpet + pad'], ['Exposed timber', 'Exposed wood'], ['Canteen / work café', 'Cafeteria / break room'],
-    ['Shop / showroom', 'Store / showroom'], ['Theatre', 'Theater']];
+    ['Shop / showroom', 'Store / showroom'], ['Theatre', 'Theater'], ['With underlay', 'With a pad'], ['Also sand-lime brick', 'Also calcium silicate brick']];
   window.term = s => (us && typeof s === 'string' ? TERMS.reduce((t, [a, b]) => t.replace(a, b), s) : s);
   /* Reads what people type, with a comma or a point as decimal sign. NaN when it is not a number. */
   window.parseNumber = v => { const s = String(v).trim().replace(',', '.'); return /^\d*\.?\d+\.?$/.test(s) ? parseFloat(s) : NaN; };

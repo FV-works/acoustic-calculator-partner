@@ -23,7 +23,7 @@
     doc.addFileToVFS(file, btoa(bin));
     doc.addFont(file, family, style);
   }
-  /* The letters in Outfit. Names with other letters (Greek, Cyrillic) use a second font, loaded only when needed. */
+  /* The letters in Outfit. A name with other letters (Greek, Chinese) goes in as a picture, see `drawn` */
   const LATIN = /^[\n\x20-\x7e\xa0-\u0107\u010a-\u0113\u0116-\u011b\u011e-\u0123\u0126\u0127\u012a\u012b\u012e-\u0133\u0136\u0137\u0139-\u013e\u0141-\u0148\u014a-\u014d\u0150-\u015b\u015e-\u0161\u0164\u0165\u016a-\u017e\u2013\u2014\u2018\u2019\u201c\u201d\u2026\u20ac\u2212]*$/;
 
   const loadImage = src => new Promise(ok => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => ok(null); img.src = src; });
@@ -39,16 +39,26 @@
   /* ── Tools for text, lines and the drawing. `y` = where the next part starts ── */
   function sheet(doc) {
     const s = { y: M };
-    const font = (text, style, size) => { const other = !LATIN.test(text); doc.setFont(other ? 'Names' : 'Outfit', other ? 'regular' : style); doc.setFontSize(size); };
+    const font = (style, size) => { doc.setFont('Outfit', style); doc.setFontSize(size); };
     /* y = baseline of the first line. Returns the height of the text. */
-    s.text = (text, x, y, { size = 10, style = 'regular', ink = 'ink', align = 'left', width, lead = 1.4, most, url } = {}) => {
-      font(text, style, size); doc.setTextColor(color(ink));
+    s.text = (text, x, y, { size = 10, style = 'regular', ink = 'ink', align = 'left', width, lead = 1.4, most, url, charSpace = 0 } = {}) => {
+      font(style, size); doc.setTextColor(color(ink));
       const all = width ? doc.splitTextToSize(text, width) : [text], lines = most && all.length > most ? [...all.slice(0, most - 1), `${all[most - 1]}…`] : all;
-      if (url) doc.textWithLink(text, x, y, { url, align }); else doc.text(lines, x, y, { align, lineHeightFactor: lead });
+      if (url) doc.textWithLink(text, x, y, { url, align }); else doc.text(lines, x, y, { align, lineHeightFactor: lead, charSpace });
       return lines.length * size * lead;
     };
-    s.widthOf = (text, size, style = 'regular') => { font(text, style, size); return doc.getTextWidth(text); };
-    s.height = (text, width, size, lead = 1.4) => { font(text, 'regular', size); return doc.splitTextToSize(text, width).length * size * lead; };
+    s.widthOf = (text, size, style = 'regular') => { font(style, size); return doc.getTextWidth(text); };
+    s.height = (text, width, size, lead = 1.4) => { font('regular', size); return doc.splitTextToSize(text, width).length * size * lead; };
+    /* One line drawn by the browser, which has a font for every language. Ends at `right`. */
+    s.drawn = (text, right, y, size, ink, width) => {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), k = 4, letters = [...text]; let t = text;
+      c.width = width * k; c.height = size * 1.5 * k;
+      g.font = `400 ${size * k}px Outfit, sans-serif`; g.fillStyle = color(ink); g.textAlign = 'right';
+      while (g.measureText(t).width > c.width) { letters.pop(); t = `${letters.join('').trimEnd()}…`; }
+      g.fillText(t, c.width, size * 1.1 * k);
+      doc.addImage(c.toDataURL('image/png'), 'PNG', right - width, y - size * 1.1, width, size * 1.5);
+      return size * 1.4;
+    };
     s.line = (x0, y0, x1, y1, ink = 'line', w = .6, dash = []) => { doc.setDrawColor(color(ink)); doc.setLineWidth(w); doc.setLineDashPattern(dash, 0); doc.line(x0, y0, x1, y1); doc.setLineDashPattern([], 0); };
     s.box = (x, y, w, h, ink) => { doc.setFillColor(color(ink)); doc.rect(x, y, w, h, 'F'); };
     s.dot = (x, y, r, ink, ring) => { doc.setFillColor(color(ink)); if (ring) { doc.setDrawColor(color(ring)); doc.setLineWidth(1.2); } doc.circle(x, y, r, ring ? 'FD' : 'F'); };
@@ -76,44 +86,60 @@
     if (logo) doc.addImage(logo, 'PNG', M, M - 4, 118, 118 * logo.naturalHeight / logo.naturalWidth);
     else s.text(C.brand, M, M + 12, { size: 18 });
     let y = M + 4;
-    [[d.project, 'ink'], [d.client, 'muted'], [`Acoustic report, ${d.date}`, 'muted']].forEach(([t, ink]) => { if (t) y += s.text(t, PW - M, y, { size: 9.5, ink, align: 'right', width: 280, most: 1 }); });
+    [[d.project, 'ink'], [d.client, 'muted'], [`Acoustic report, ${d.date}`, 'muted']].forEach(([t, ink]) => { if (t) y += LATIN.test(t) ? s.text(t, PW - M, y, { size: 9.5, ink, align: 'right', width: 280, most: 1 }) : s.drawn(t, PW - M, y, 9.5, ink, 280); });
     s.y = M + 78;
   }
 
-  function result(s, d) {
+  /* What someone says in the room: the words as text, and their echo as a picture over it */
+  function sentence(s, doc, d, text, x, y, width, time, calm) {
+    const { size, trail } = W.echo(text, s.widthOf(text, 100) / 100, width, time, d.calc.before, d.calc.ideal, 34), k = 3, w = PW - x, h = size * 1.4;
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = w * k; c.height = h * k;
+    g.font = `400 ${size * k}px Outfit`; g.fillStyle = color(calm ? 'calm' : 'echo');
+    trail.forEach(([dx, o]) => { g.globalAlpha = o; g.fillText(text, dx * k, size * k); });
+    s.text(text, x, y, { size });
+    doc.addImage(c.toDataURL('image/png'), 'PNG', x, y - size, w, h, undefined, 'FAST');
+  }
+
+  function result(s, doc, d) {
     const { calc } = d, on = d.count > 0;
     s.y += s.text(d.status.verdict, M, s.y, { size: 34, lead: 1.1 }) - 8;
     s.y += s.text(W.headline(calc, d.type, on), M, s.y, { size: 12.5, ink: 'muted', width: 420, lead: 1.42 });
     /* Before and after, or only the room today */
-    const gap = 28, w = (CW - gap) / 2, { room } = d, speech = A.speech;
-    const scene = (time, fixtures) => window.RoomScene.scene({ l: room.l, w: room.w, h: room.h, type: d.type, fixtures, time: Math.min(time, 6.5), panels: room.panels.area / calc.wallArea,
-      soft: { floor: speech(room.floor), walls: speech(room.walls), ceiling: speech(room.ceiling) } });
-    const views = [[scene(calc.before, []), W.calm(calc, calc.before), calc.before, on ? 'before' : 'now']];
-    if (on) views.push([scene(calc.after, d.chosen), d.status.calm, calc.after, `with ${C.brand}`]);
-    const k = Math.min(w / views[0][0].L, (LETTER ? 96 : 126) / views[0][0].H), h = views[0][0].H * k, top = s.y + 6;
-    s.box(0, top, PW, h + 96, 'mist');
-    views.forEach(([sc, calm, time, label], i) => {
-      const x = M + i * (w + gap), y = top + 24 + h;
-      s.paths(window.RoomScene.layers(sc, calm), x, y, k);
-      s.text(secs(time), x - 2, y + 52, { size: 46, style: 'light' });
-      const beside = x + s.widthOf(secs(time), 46, 'light') + 8;
-      s.text('seconds', beside, y + 38, { size: 10.5, ink: 'muted' }); s.text(label, beside, y + 51, { size: 10.5, ink: 'muted' });
+    const gap = 28, w = (CW - gap) / 2, { room } = d, { line, scene: kind } = window.ROOM_PRESETS[d.type];
+    const scene = fixtures => window.RoomScene.scene({ l: room.l, w: room.w, h: room.h, scene: kind, finishes: d.finishes, fixtures, panels: room.panels.area / calc.wallArea });
+    const states = [{ scene: scene([]), calm: W.calm(calc, calc.before), time: calc.before, label: on ? 'before' : 'now' }];
+    if (on) states.push({ scene: scene(d.chosen), calm: d.status.calm, time: calc.after, label: `with ${C.brand}` });
+    const [{ scene: { W: wide, H: high } }] = states, k = Math.min(w / wide, (LETTER ? 118 : 138) / high), h = high * k, top = s.y + 8, row = 48;
+    const low = on ? 0 : Math.min(54, h - 50), band = h + 124 - low + states.length * row;      // one drawing: the number stands beside it
+    s.box(0, top, PW, band, 'mist');
+    states.forEach(({ scene: sc, calm, time, label }, i) => {
+      const x = M + i * (w + gap), y = top + 26 + h, nx = on ? x : M + w + gap, ny = on ? y + 50 : top + 60, number = { size: 46, style: 'light', charSpace: -1.4 };
+      s.paths(window.RoomScene.layers(sc, time, calm, time / calc.before), x, y, k);
+      s.text(secs(time), nx - 2, ny, number);
+      const beside = nx + s.widthOf(secs(time), 46, 'light') - 1.4 * secs(time).length + 10;
+      s.text('seconds', beside, ny - 14, { size: 10.5, ink: 'muted' }); s.text(label, beside, ny - 1, { size: 10.5, ink: 'muted' });
+      if (!on) s.text(d.status.title, nx, ny + 34, { size: 15 }), s.text(d.status.text, nx, ny + 52, { size: 10.5, ink: 'muted', width: w });
+      if (!i) s.text(W.RINGS, M, y + 72 - low, { size: 8.5, ink: 'muted' });
+      const at = y + 122 - low + i * row;
+      s.text(label[0].toUpperCase() + label.slice(1), M, at - 7, { size: 10, ink: 'muted' });
+      sentence(s, doc, d, line, M + 84, at, CW - 84, time, calm);
     });
-    if (!on) s.text(d.status.title, M + w + gap, top + 40, { size: 15 }), s.text(d.status.text, M + w + gap, top + 58, { size: 10.5, ink: 'muted', width: w });
-    s.y = top + h + 96 + 30;
-    const list = W.figures(calc, on, U), col = CW / list.length;
-    const heights = list.map(([value, label, text], i) => {
-      const x = M + i * col;
-      s.text(label, x, s.y, { size: 10, style: 'semibold' });
-      s.text(value, x - 1, s.y + 27, { size: 25, style: 'light' });
-      return s.text(text, x, s.y + 43, { size: 8.5, ink: 'muted', width: col - 16, lead: 1.35 });
-    });
-    s.y += 36 + Math.max(...heights);
+    s.y = top + band + 32;
+    const list = W.figures(calc, on, U), col = CW / list.length, small = { size: 8.5, ink: 'muted' };
+    s.y += Math.max(...list.map((f, i) => {
+      const x = M + i * col, right = x + col - 18; let y = 44;
+      s.text(f.label, x, s.y, { size: 10, style: 'semibold' });
+      s.text(f.value, x - 1, s.y + 27, { size: 25, style: 'light' });
+      const track = right - x - 35 - Math.max(0, ...(f.bars || []).map(b => s.widthOf(b[2], 8.5)));
+      (f.bars || []).forEach(([name, share, t], n) => { s.text(name, x, s.y + y, small); s.box(x + 29, s.y + y - 6, track * share, 6.5, n ? 'calm' : 'echo'); s.text(t, right, s.y + y, { size: 8.5, align: 'right' }); y += 12; });
+      return y + (f.bars ? 6 : 0) + s.text(f.text, x, s.y + y + (f.bars ? 6 : 0), { ...small, width: col - 18, lead: 1.35 });
+    })) - 8;
   }
 
   function frequencies(s, d) {
     const { calc } = d, on = d.count > 0, H = LETTER ? 84 : 104, L = 96, w = (CW - L) / 6;
-    s.title('Reverberation by frequency', H + 96);
+    s.title('Reverberation by frequency', H + (on ? 78 : 62));
     s.y += s.text('The darker the column, the more it counts for understanding speech.', M, s.y + 2, { size: 9.5, ink: 'muted' }) - 2;
     const top = s.y, max = Math.min(6, Math.max(...calc.t0, calc.target) * 1.12), x = i => M + L + (i + .5) * w, y = v => top + (1 - Math.min(v, max) / max) * H;
     A.BANDS.forEach((_, i) => s.fade(.08 + .34 * A.WEIGHT[i] / Math.max(...A.WEIGHT), () => s.box(M + L + i * w + .8, top, w - 1.6, H, 'sage')));
@@ -140,7 +166,7 @@
       if (photos[i]) doc.addImage(photos[i], 'JPEG', x, s.y, w, ph);
       else { // no photo: the line drawing
         s.box(x, s.y, w, ph, 'photo');
-        const z = window.RoomScene.sizeOf(p), k = Math.min(w * .7 / z.w, ph * .7 / z.h), f = window.RoomScene.fixture(p, w / 2 / k, (ph + z.h * k) / 2 / k);
+        const { sizeOf, fixture } = window.DrawingParts, z = sizeOf(p), k = Math.min(w * .7 / z.w, ph * .7 / z.h), f = fixture(p, w / 2 / k, (ph + z.h * k) / 2 / k);
         s.paths([{ d: f.outline, fill: 'felt', stroke: 'lamp', px: 1.2 }, { d: f.lines.flat(), stroke: 'lamp', px: .6 }].filter(q => q.d.length), x, s.y + ph, k);
       }
       const y = s.y + ph + 16;
@@ -197,7 +223,7 @@
     });
   }
 
-  /* data = { project, client, date, room, type, calc, status, chosen, count, rows, notes, absorbers } */
+  /* data = { project, client, date, room, finishes, type, calc, status, chosen, count, rows, notes, absorbers } */
   async function generateReportPDF(d) {
     await loadLibrary();
     const doc = new window.jspdf.jsPDF({ unit: 'pt', format: LETTER ? 'letter' : 'a4', compress: true });
@@ -205,12 +231,12 @@
       C.logo ? loadImage(C.logo) : null,
       Promise.all(d.chosen.map(p => photo(window.specsOf(p).img))),
       ...['light', 'regular', 'semibold'].map(x => addFont(doc, `outfit-${x}.ttf`, 'Outfit', x)),
-      [d.project, d.client].every(t => LATIN.test(t)) ? null : addFont(doc, 'inter-pdf.ttf', 'Names', 'regular'),
     ]);
     const s = sheet(doc);
     doc.setProperties({ title: `Acoustic report${d.project ? `: ${d.project}` : ''}`, author: C.brand });
-    head(s, doc, d, logo); result(s, d); frequencies(s, d);
+    head(s, doc, d, logo); result(s, doc, d);
     if (d.count) fixtures(s, doc, d, photos);
+    frequencies(s, d);
     absorption(s, d); roomFacts(s, d); about(s, d); closing(s, doc);
 
     const pages = doc.getNumberOfPages();

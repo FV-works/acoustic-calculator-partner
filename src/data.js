@@ -85,16 +85,9 @@ window.FURNISHING = {
   "Normal with upholstery":               [.032, .048, .064, .080, .096, .096],
   "Dense / heavily upholstered (lounge)": [.048, .072, .096, .120, .144, .144],
   "Rows of upholstered seats": [.25, .33, .40, .44, .41, .35],  // S, upholstered seats over half the floor
+  "Rows of filled bookcases":  [.095, .13, .14, .125, .135, .11],  // I, normal furniture plus a quarter m² of filled bookcase per m² of floor
 };
 
-/* What each furnishing level looks like, shown under the choice */
-window.FURNISHING_TEXT = {
-  "Sparse, hard furniture": "A few tables, counters or displays",
-  "Normal, mostly hard": "Desks or tables, cabinets, hard or mesh chairs",
-  "Normal with upholstery": "As above, with fabric chairs",
-  "Dense / heavily upholstered (lounge)": "Sofas and armchairs throughout",
-  "Rows of upholstered seats": "Theatre seating over about half the floor",
-};
 /* Loose items, by quantity: per m², screens and dividers per piece */
 const FELT = window.WALL_MATERIALS["PET felt panels (direct mount)"];
 window.EXTRAS = {
@@ -106,39 +99,115 @@ window.EXTRAS = {
   plant: [.01, .03, .07, .12, .15, .18],          // I, large plant: mostly the open soil in a 40 cm pot, plus leaves
 };
 
-/* Typical room WITHOUT acoustic treatment. The interface says so, and asks
- * the user to replace the finishes with the real ones.
- * use = category in DIN 18041:2016, sets the recommended value. Categories follow the
- * examples in the norm (table in ICA2016-716); hotel lounge = room for longer stay (our reading). */
+/* The room types.
+ * use = category in DIN 18041:2016, sets the recommended value. Categories follow the examples in the norm (table in ICA2016-716);
+ *   hotel lounge = room for longer stay (our reading).
+ * fl, wl, cl, fu = our first guess of the finishes, until the visitor sets them in step 2. People come here because their room echoes,
+ *   so the guess has hard, untreated finishes and is always well above the recommended level (guarded by a test).
+ * text = on the card · why = what counts in this room · line = what someone says in the picture of the result · scene = its furniture in drawing-parts.js */
+const HARD = "Hard floor (concrete, tiles, terrazzo, epoxy)", VINYL = "Linoleum / vinyl / LVT / rubber", CARPET = "Carpet tiles (office)", PLASTER = "Plaster (gypsum, lime, clay)", BOARD = "Plasterboard (standard)",
+  CLOSED = "Gypsum ceiling (closed)", OPEN = "Open ceiling (services exposed)", FEW = "Sparse, hard furniture", NORMAL = "Normal, mostly hard";
 window.ROOM_PRESETS = {
-  "Private office": { group:"Work", fl:"Carpet tiles (office)", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B3" },
-  "Open office": { group:"Work", fl:"Carpet tiles (office)", wl:"Plaster (gypsum, lime, clay)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B4" },
-  "Meeting room": { group:"Work", fl:"Carpet tiles (office)", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"A3" },
-  [window.say('Call centre', 'Call center')]: { group:"Work", fl:"Carpet tiles (office)", wl:"Plaster (gypsum, lime, clay)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B5" },
-  "Restaurant / café": { group:"Hospitality, retail", fl:"Hard floor (concrete, tiles, terrazzo, epoxy)", wl:"Plaster (gypsum, lime, clay)", cl:"Open ceiling (services exposed)", fu:"Normal, mostly hard", use:"B3" },
-  "Canteen / work café": { group:"Hospitality, retail", fl:"Linoleum / vinyl / LVT / rubber", wl:"Plaster (gypsum, lime, clay)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B3" },
-  "Hotel lobby / lounge": { group:"Hospitality, retail", fl:"Hard floor (concrete, tiles, terrazzo, epoxy)", wl:"Plaster (gypsum, lime, clay)", cl:"Gypsum ceiling (closed)", fu:"Normal with upholstery", use:"B3" },
-  "Shop / showroom": { group:"Hospitality, retail", fl:"Hard floor (concrete, tiles, terrazzo, epoxy)", wl:"Plaster (gypsum, lime, clay)", cl:"Open ceiling (services exposed)", fu:"Normal, mostly hard", use:"B3" },
-  "Classroom": { group:"Education, culture", fl:"Linoleum / vinyl / LVT / rubber", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"A3" },
-  "Auditorium": { group:"Education, culture", fl:"Parquet / laminate", wl:"Plaster (gypsum, lime, clay)", cl:"Gypsum ceiling (closed)", fu:"Rows of upholstered seats", use:"A2" },
-  "Library": { group:"Education, culture", fl:"Carpet tiles (office)", wl:"Plaster (gypsum, lime, clay)", extra:["Filled bookcases"], cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B3" },
-  "Museum / exhibition": { group:"Education, culture", fl:"Hard floor (concrete, tiles, terrazzo, epoxy)", wl:"Plaster (gypsum, lime, clay)", cl:"Gypsum ceiling (closed)", fu:"Sparse, hard furniture", use:"B2" },
-  "Waiting room": { group:"Care, public", fl:"Linoleum / vinyl / LVT / rubber", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B3" },
-  "Treatment room": { group:"Care, public", fl:"Linoleum / vinyl / LVT / rubber", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B3" },
-  "Lobby / reception": { group:"Care, public", fl:"Hard floor (concrete, tiles, terrazzo, epoxy)", wl:"Plaster (gypsum, lime, clay)", extra:["Glass (facade or partition)", "Glass (facade or partition)"], cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B2" },
-  "Atrium / public space": { group:"Care, public", fl:"Hard floor (concrete, tiles, terrazzo, epoxy)", wl:"Plaster (gypsum, lime, clay)", cl:"Gypsum ceiling (closed)", fu:"Sparse, hard furniture", use:"B2" },
-  "Other": { group:"Something else", fl:"Carpet tiles (office)", wl:"Plasterboard (standard)", cl:"Gypsum ceiling (closed)", fu:"Normal, mostly hard", use:"B3" },
+  "Private office": { group: "Work", use: "B3", fl: VINYL, wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "office", line: "Can I call you back?",
+    text: "Calls and talks with a few people", why: "Calls and talks should be easy to follow. Too much echo makes every call tiring." },
+  "Open office": { group: "Work", use: "B4", fl: CARPET, wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "desks", line: "Did you get my message?",
+    text: "Many desks in one open space", why: "Many people talk and call at the same time. Less echo keeps their voices from piling up." },
+  "Meeting room": { group: "Work", use: "A3", fl: CARPET, wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "meeting", line: "Can everyone hear me?",
+    text: "Meetings, presentations, video calls", why: "Everyone at the table has to hear every word, and so do people who join by video." },
+  [window.say('Call centre', 'Call center')]: { group: "Work", use: "B5", fl: CARPET, wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "calls", line: "How can I help you?",
+    text: "Many people on the phone at once", why: "Many calls at once ask for a quiet room. Callers should hear your colleague, not everyone else." },
+  "Restaurant / café": { group: "Hospitality, retail", use: "B3", fl: HARD, wl: PLASTER, cl: OPEN, fu: NORMAL, scene: "restaurant", line: "Are you ready to order?",
+    text: "Guests talking at every table", why: "In a room with echo, guests talk louder and louder. With less echo they hear each other without raising their voice." },
+  "Canteen / work café": { group: "Hospitality, retail", use: "B3", fl: VINYL, wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "canteen", line: "Is this seat taken?",
+    text: "Busy lunches, informal meetings", why: "Lunch brings many voices together. With less echo it stays lively without becoming loud." },
+  "Hotel lobby / lounge": { group: "Hospitality, retail", use: "B3", fl: HARD, wl: PLASTER, cl: CLOSED, fu: "Normal with upholstery", scene: "lounge", line: "Welcome to our hotel.",
+    text: "Checking in, waiting, meeting", why: "Guests want to understand the front desk, and to sit and talk in comfort." },
+  "Shop / showroom": { group: "Hospitality, retail", use: "B3", fl: HARD, wl: PLASTER, cl: OPEN, fu: NORMAL, scene: "shop", line: "Can I help you choose?",
+    text: "Customers and staff talking", why: "Customers should be able to hear advice easily, also when it is busy." },
+  "Classroom": { group: "Education, culture", use: "A3", fl: VINYL, wl: BOARD, cl: CLOSED, fu: NORMAL, scene: "classroom", line: "Who knows the answer?",
+    text: "Lessons and group work", why: "Students can only learn what they can hear, also in the back row." },
+  "Auditorium": { group: "Education, culture", use: "A2", fl: "Parquet / laminate", wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "auditorium", line: "Thank you all for coming.",
+    text: "One speaker, a large audience", why: "One voice has to reach every seat, up to the last row." },
+  "Library": { group: "Education, culture", use: "B3", fl: VINYL, wl: PLASTER, cl: "Concrete ceiling", fu: "Rows of filled bookcases", scene: "library", line: "Where can I find this book?",
+    text: "Reading, studying, quiet talks", why: "Voices, chairs and footsteps carry far in a room with echo. Less echo gives people the calm to read." },
+  "Museum / exhibition": { group: "Education, culture", use: "B2", fl: HARD, wl: PLASTER, cl: CLOSED, fu: FEW, scene: "museum", line: "Shall we start the tour?",
+    text: "Visitors, guides and tours", why: "Guides and visitors talk at the same time, often between high walls and hard floors." },
+  "Waiting room": { group: "Care, public", use: "B3", fl: VINYL, wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "waiting", line: "The doctor can see you now.",
+    text: "Waiting, and talks at the desk", why: "People should hear it when they are called, and the room should feel calm." },
+  "Treatment room": { group: "Care, public", use: "B3", fl: VINYL, wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "treatment", line: "How are you feeling today?",
+    text: "Personal talks with a patient", why: "Patient and practitioner should understand each other the first time." },
+  "Lobby / reception": { group: "Care, public", use: "B2", fl: HARD, wl: PLASTER, cl: CLOSED, fu: FEW, scene: "reception", line: "Who are you here to see?",
+    text: "Entrance with a reception desk", why: "Visitors should understand the reception desk at once, also when it is busy." },
+  "Atrium / public space": { group: "Care, public", use: "B2", fl: HARD, wl: PLASTER, cl: CLOSED, fu: FEW, scene: "atrium", line: "Shall we meet by the stairs?",
+    text: "Large, high space with many people", why: "In a large, high space sound lingers for a long time. That makes it hard to talk, or to hear an announcement." },
+  "Other": { group: "Something else", use: "B3", fl: VINYL, wl: PLASTER, cl: CLOSED, fu: NORMAL, scene: "other", line: "Can everyone hear me?",
+    text: "Any other room where people talk", why: "Where people talk, less echo makes every word easier to follow." },
+};
+
+/* How each finish is shown in step 2: short name, one line of explanation, and its pattern in material-art.js.
+ * The full names above are used in the report and the mail. * = shown first, before "Show all". */
+window.LOOKS = {
+  "Unknown / not sure": ["Not sure", "We count it as a hard surface", "unknown"],
+  [HARD]: ["Hard floor*", "Concrete, tiles, terrazzo, epoxy", "poured"],
+  [VINYL]: ["Vinyl or linoleum*", "Also LVT and rubber", "vinyl"],
+  "Parquet / laminate": ["Parquet or laminate*", "Wood or wood look", "parquet"],
+  "Wooden floor on joists": ["Wooden floor on joists", "Boards with a cavity below", "boards"],
+  [CARPET]: ["Carpet tiles*", "Thin, as in most offices", "carpetTiles"],
+  "Carpet tiles (acoustic backing)": ["Acoustic carpet tiles*", "With a soft backing", "carpetTiles"],
+  "Fixed carpet (on concrete)": ["Fixed carpet*", "Laid on concrete", "carpet"],
+  "Deep pile carpet + underlay": ["Deep pile carpet", "With underlay", "pile"],
+
+  "Concrete / sand-lime brick": ["Concrete*", "Also sand-lime brick", "concrete"],
+  "Brickwork (exposed)": ["Exposed brick", "Unpainted, with open joints", "brick"],
+  "Painted brick / block": ["Painted brick or block", "Smooth and closed", "block"],
+  "Tiles / natural stone": ["Tiles or natural stone", "Ceramic, marble, slate", "tiles"],
+  [PLASTER]: ["Plaster*", "Gypsum, lime or clay on a solid wall", "plain"],
+  [BOARD]: ["Plasterboard*", "Standard partition wall", "board"],
+  "Plasterboard + insulation": ["Insulated plasterboard", "Partition wall with insulation", "insulated"],
+  "Wood panels (solid)": ["Wood panels", "Closed, without gaps or holes", "wood"],
+  "Glass (facade or partition)": ["Glass*", "Facade or partition", "glass"],
+  "Wood slat wall (direct mount)": ["Wood slats on felt*", "Fixed directly to the wall", "slats"],
+  "Wood slat wall (on battens + insulation)": ["Wood slats with insulation", "On battens, with a cavity", "slats"],
+  "Soft wall covering": ["Soft wall covering", "Padded fabric or wallpaper", "quilt"],
+  "Filled bookcases": ["Filled bookcases*", "Along the whole wall", "books"],
+  "Preserved moss wall": ["Moss wall", "Preserved moss", "moss"],
+  "Wood wool panels (direct mount)": ["Wood wool panels", "Fixed directly, without a cavity", "woodwool"],
+  "Perforated plasterboard (with cavity)": ["Perforated plasterboard", "With a cavity behind it", "perforated"],
+  "PET felt panels (direct mount)": ["PET felt panels*", "Fixed directly to the wall", "felt"],
+  "Acoustic wall panels (cavity or absorber)": ["Acoustic wall panels*", "With a cavity or absorber", "panels"],
+
+  "Concrete ceiling": ["Concrete*", "Bare or painted", "concrete"],
+  [CLOSED]: ["Plasterboard ceiling*", "Smooth, without holes", "plain"],
+  "Wooden ceiling": ["Wooden ceiling*", "Closed boards or panels", "boards"],
+  "Exposed timber (CLT / beams)": ["Exposed timber", "CLT or beams", "beams"],
+  "Glass roof / skylight": ["Glass roof", "Or large skylights", "skylight"],
+  "Wood slat ceiling (suspended + insulation)": ["Wood slats*", "Suspended, with insulation", "slats"],
+  "Acoustic spray plaster": ["Acoustic spray plaster", "Rough, without joints", "spray"],
+  "Perforated gypsum (acoustic)": ["Perforated plasterboard*", "With small round holes", "perforated"],
+  "Wood wool panels (suspended)": ["Wood wool panels, suspended*", "With a cavity above", "woodwool"],
+  "PET felt ceiling panels (suspended)": ["PET felt panels", "Suspended", "felt"],
+  "Perforated steel deck roof (insulated)": ["Perforated steel roof", "With insulation", "deck"],
+  "Metal ceiling (closed)": ["Closed metal ceiling", "Without holes", "metal"],
+  "Metal ceiling (perforated)": ["Perforated metal ceiling", "With small holes", "metalHoles"],
+  [OPEN]: ["Open ceiling*", "Pipes and ducts in sight", "services"],
+  "System ceiling (old / thin)": ["Old system ceiling", "Thin tiles", "oldTiles"],
+  "System ceiling (standard)": ["System ceiling*", "Standard mineral tiles", "mineral"],
+  "System ceiling (high absorption)": ["Acoustic system ceiling*", "Thick, very absorbing tiles", "thickTiles"],
+
+  [FEW]: ["Little furniture*", "A few tables, counters or displays", "few"],
+  [NORMAL]: ["Normal, hard furniture*", "Tables, cabinets, hard or mesh chairs", "hard"],
+  "Normal with upholstery": ["Normal, with fabric chairs*", "Tables, cabinets, fabric chairs", "fabric"],
+  "Dense / heavily upholstered (lounge)": ["Lounge furniture*", "Sofas and armchairs throughout", "sofa"],
+  "Rows of upholstered seats": ["Rows of upholstered seats*", "Theatre seats over about half the floor", "seats"],
+  "Rows of filled bookcases": ["Rows of bookcases*", "Library shelves full of books", "books"],
 };
 
 /* American names, only when the locale is en-US */
 for (const d of ['FLOOR_MATERIALS', 'WALL_MATERIALS', 'CEILING_MATERIALS', 'ROOM_PRESETS']) {
   window[d] = Object.fromEntries(Object.entries(window[d]).map(([k, v]) => [window.term(k), v]));
 }
-Object.values(window.ROOM_PRESETS).forEach(p => {
-  ['fl', 'wl', 'cl'].forEach(k => { p[k] = window.term(p[k]); });
-  if (p.extra) p.extra = p.extra.map(window.term);
-});
-Object.keys(window.FURNISHING_TEXT).forEach(k => { window.FURNISHING_TEXT[k] = window.term(window.FURNISHING_TEXT[k]); });
+Object.values(window.ROOM_PRESETS).forEach(p => { ['fl', 'wl', 'cl'].forEach(k => { p[k] = window.term(p[k]); }); });
+window.LOOKS = Object.fromEntries(Object.entries(window.LOOKS).map(([k, v]) => [window.term(k), v.map(window.term)]));
 
 /* Floor area one fixture occupies in plan (m²), for the fixture advice */
 window.footprintOf = function (p) {

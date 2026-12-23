@@ -120,8 +120,8 @@ function NextStep({ details, onDetails, context, onReport, onAnnounce }) {
 
   return (
     <form className="next-step" id="next-step" onSubmit={sendQuote} noValidate aria-labelledby="next-title">
-      <h2 id="next-title">Get a quote or the report</h2>
-      <p>Your room and fixtures are sent along, so you only fill in who you are.</p>
+      <h2 id="next-title">Your details</h2>
+      <p>For a quote or the report. Your room and fixtures are sent along.</p>
       <div className="form-pair">
         <Field label="Name" id="contact-name" error={errors.name}><input type="text" autoComplete="name" value={name} onChange={set('name')} /></Field>
         <Field label="Email" id="contact-email" required error={errors.email}><input type="email" autoComplete="email" inputMode="email" value={email} onChange={set('email')} /></Field>

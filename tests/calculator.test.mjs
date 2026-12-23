@@ -34,8 +34,8 @@ test('unit conversion', () => {
 
 test('meeting room 8 × 6 × 2.8 m, worked out by hand', () => {
   const c = A.calculate(roomOf('Meeting room', 8, 6, 2.8), [], 'A3');
-  near(c.total[2], 2.4 + 3.92 + 2.88 + 1.92 + 0.336, 1e-6);
-  near(c.t0[2], 0.161 * 134.4 / 11.456, 1e-6);
+  near(c.total[2], 2.4 + 1.568 + 2.88 + 1.92 + 0.336, 1e-6);
+  near(c.t0[2], 0.161 * 134.4 / 9.104, 1e-6);
 });
 
 test('advice: the count reaches the recommended level and one fewer does not', () => {
@@ -49,9 +49,10 @@ test('American names: every room type still finds its materials', () => {
   const us = load('imperial', 'en-US');
   assert.ok(us.WALL_MATERIALS['Drywall (standard)'] && us.ROOM_PRESETS['Cafeteria / break room']);
   const names = ['FLOOR_MATERIALS', 'WALL_MATERIALS', 'CEILING_MATERIALS', 'ROOM_PRESETS'].flatMap(d => Object.keys(us[d]));
-  assert.ok(!names.some(n => /plasterboard|sand-lime|underlay|canteen|theatre/i.test(n)));
+  const texts = [...Object.values(us.LOOKS).flat(), ...Object.values(us.ROOM_PRESETS).flatMap(p => [p.text, p.why, p.line])];
+  assert.ok(![...names, ...texts].some(n => /plasterboard|sand-lime|underlay|canteen|theatre|centre|colour|metre/i.test(n)));
   for (const [k, p] of Object.entries(us.ROOM_PRESETS)) {
-    assert.ok(us.FLOOR_MATERIALS[p.fl] && us.CEILING_MATERIALS[p.cl] && [p.wl, ...(p.extra || [])].every(w => us.WALL_MATERIALS[w]), k);
+    assert.ok(us.FLOOR_MATERIALS[p.fl] && us.CEILING_MATERIALS[p.cl] && us.WALL_MATERIALS[p.wl], k);
   }
 });
 

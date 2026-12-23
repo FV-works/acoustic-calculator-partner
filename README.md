@@ -33,6 +33,7 @@ This is the only file you may need to change. In a downloaded website the same s
 | Setting | Meaning |
 |---|---|
 | `email`, `website` | Contact details in the app and in the PDF. **Now set to Lumenear in the Netherlands: change `email` to your own address** |
+| `contactUrl` | Page behind the **Request info** button. Leave it out and the button opens an email to `email` |
 | `legalLine` | Company line at the bottom of the PDF |
 | `privacyUrl` | Privacy policy, linked below the form. Check that it covers the email address asked for the report |
 | `quoteEndpoint` | Leave empty on Netlify. Elsewhere: a URL that accepts both as a JSON POST; `form` is `quote` or `report`. If you use the security header, add its domain to `connect-src` |

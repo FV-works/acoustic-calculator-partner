@@ -1,69 +1,76 @@
 /* Step 2: finishes, furniture and loose items */
+const { useState } = React;
 const A = window.Acoustics, U = window.Units;
 const { UNKNOWN, EXTRAS } = window.Calculation;
+const isSoft = a => A.speech(a) >= 0.2;
 
-/* Finishes, split into hard and sound-absorbing */
-function Options({ dict }) {
-  const names = Object.keys(dict).filter(k => k !== UNKNOWN), soft = k => A.speech(dict[k]) >= 0.2;
+/* All finishes for one surface as cards: hard ones on the left, absorbing ones on the right. The usual ones first, the others after a click. */
+function Finishes({ id, title, plural, dict, value, onChange, children }) {
+  const [all, setAll] = useState(false), looks = window.LOOKS, names = Object.keys(dict).sort((a, b) => (a === UNKNOWN) - (b === UNKNOWN));
+  const usual = k => looks[k][0].endsWith('*'), rest = names.filter(k => !usual(k)).length;
+  const soft = k => (dict === window.FURNISHING ? !/hard/.test(k) : isSoft(dict[k]));
+  const shown = names.filter(k => all || usual(k) || k === value);
+  const column = (label, list) => (
+    <div role="group" aria-label={label}>
+      <h3>{label}</h3>
+      {list.map(k => <Choice key={k} group={id} name={looks[k][0].replace('*', '')} text={looks[k][1]} picture={<Swatch art={looks[k][2]} soft={soft(k)} />} checked={value === k} onChoose={() => onChange(k)} />)}
+    </div>
+  );
   return (
-    <>
-      <option>{UNKNOWN}</option>
-      <optgroup label="Hard, reflects sound">{names.filter(k => !soft(k)).map(k => <option key={k}>{k}</option>)}</optgroup>
-      <optgroup label="Absorbs sound">{names.filter(soft).map(k => <option key={k}>{k}</option>)}</optgroup>
-    </>
+    <section className="finishes" role="radiogroup" aria-labelledby={`${id}-title`} id={id}>
+      <h2 id={`${id}-title`}>{title}</h2>
+      {children}
+      <div className="columns">
+        {column('Hard, reflects sound', shown.filter(k => !soft(k)))}
+        {column('Soft, absorbs sound', shown.filter(soft))}
+      </div>
+      {rest > 0 && <button type="button" className="btn btn-quiet" aria-expanded={all} onClick={() => setAll(!all)}><span>{all ? 'Show fewer' : `Show all ${names.length} ${plural}`}</span></button>}
+    </section>
   );
 }
 
-/* One surface: the finish, and how much of a voice it absorbs */
-function Surface({ id, label, value, onChange, dict, share, hint, children, mixed }) {
+/* Which wall is being set, with a small floor plan: the sides are length, width, length, width */
+function WallTabs({ walls, room, wall, onWall }) {
+  const wide = 30, deep = 22, sides = [[1, deep - 1, wide - 1, deep - 1], [wide - 1, 1, wide - 1, deep - 1], [1, 1, wide - 1, 1], [1, 1, 1, deep - 1]];
   return (
-    <div className="surface">
-      <label htmlFor={id}>{label}</label>
-      <div>
-        <select id={id} value={mixed ? '' : value} onChange={e => onChange(e.target.value)}>
-          {mixed && <option value="" disabled>Different per wall</option>}
-          {dict === window.FURNISHING ? Object.keys(dict).map(k => <option key={k}>{k}</option>) : <Options dict={dict} />}
-        </select>
-        {children}
-      </div>
-      {hint ? <p className="surface-hint">{hint}</p>
-        : <p className="absorbs"><span aria-hidden="true"><i style={{ width: `${Math.min(100, share * 100)}%` }}></i></span>absorbs {Math.round(share * 100)}%</p>}
+    <div className="wall-tabs" role="group" aria-label="Which wall">
+      {walls.map((k, i) => (
+        <button type="button" key={i} aria-pressed={wall === i} onClick={() => onWall(i)}>
+          <svg width={wide} height={deep} aria-hidden="true"><rect x="1" y="1" width={wide - 2} height={deep - 2} /><path d={`M${sides[i][0]} ${sides[i][1]}L${sides[i][2]} ${sides[i][3]}`} /></svg>
+          <span><b>Wall {i + 1}, {U.fmtLen(i % 2 ? room.w : room.l)} {U.len}</b><br />{window.LOOKS[k][0].replace('*', '')}</span>
+        </button>
+      ))}
     </div>
   );
 }
 
-function StepMaterials({ floor, setFloor, ceiling, setCeiling, furnishing, setFurnishing, wall, walls, onAllWalls, onWall, onToggleWalls, room, calc, extras, onExtra }) {
-  const same = !walls || walls.every(k => k === walls[0]), most = Math.floor(U.toArea(calc.wallArea));
+function StepMaterials({ type, floor, ceiling, furnishing, wall, walls, onFinish, onWalls, room, calc, extras, onExtra }) {
+  const most = Math.floor(U.toArea(calc.wallArea)), [now, setNow] = useState(0), name = type === 'Other' ? 'room like this' : type.toLowerCase();
   return (
     <>
-      <h1 data-step-title tabIndex={-1}>What is the room made of?</h1>
-      <p className="lead">Hard surfaces throw a voice back, soft ones absorb it. Not sure? We count it as hard.</p>
-      <div className="surfaces">
-        <Surface id="mat-floor" label="Floor" value={floor} onChange={setFloor} dict={window.FLOOR_MATERIALS} share={A.speech(room.floor)} />
-        <Surface id="mat-ceiling" label="Ceiling" value={ceiling} onChange={setCeiling} dict={window.CEILING_MATERIALS} share={A.speech(room.ceiling)} />
-        <Surface id="mat-walls" label="Walls" value={same && walls ? walls[0] : wall} mixed={!same} onChange={onAllWalls} dict={window.WALL_MATERIALS} share={A.speech(room.walls)}>
-          <button type="button" className="link" aria-expanded={!!walls} onClick={onToggleWalls}>{walls ? 'Use one finish for all walls' : 'Set each wall separately'}</button>
-        </Surface>
-        {walls && (
-          <div className="four-walls" role="group" aria-label="Finish per wall">
-            {walls.map((k, i) => (
-              <div className="field" key={i}>
-                <label htmlFor={`wall-${i}`}>Wall {i + 1}, {U.fmtLen(i % 2 ? room.w : room.l)} {U.len}</label>
-                <select id={`wall-${i}`} value={k} onChange={e => onWall(i, e.target.value)}><Options dict={window.WALL_MATERIALS} /></select>
-              </div>
-            ))}
-          </div>
-        )}
-        <Surface id="mat-furnishing" label="Furniture" value={furnishing} onChange={setFurnishing} dict={window.FURNISHING} hint={window.FURNISHING_TEXT[furnishing]} />
-      </div>
-      <h2 id="extras-title">Anything else that absorbs sound?</h2>
-      <p className="note">Optional. A small item is felt art or a tile of about {U.imperial ? '2\u00a0×\u00a02\u00a0ft' : '60\u00a0×\u00a060\u00a0cm'}.</p>
-      <div className="extras" role="group" aria-labelledby="extras-title">
-        {EXTRAS.map(([k, , label, area]) => (
-          <NumberField key={k} id={`ex-${k}`} label={label} value={extras[k] || 0} optional whole={!area} unit={area ? U.area : ''}
-            max={area ? most : 999} tooMuch={area ? `Your walls are ${most} ${U.area} in total.` : undefined} onChange={v => onExtra(k, v)} />
-        ))}
-      </div>
+      <h1 data-step-title tabIndex={-1}>Step 2: Materials</h1>
+      <p className="lead">We guessed the finishes of your {name}. Click what is different in your room.</p>
+      <Finishes id="mat-floor" title="Floor" plural="floors" dict={window.FLOOR_MATERIALS} value={floor} onChange={v => onFinish('fm', v)} />
+      <Finishes id="mat-walls" title="Walls" plural="walls" dict={window.WALL_MATERIALS} value={walls ? walls[now] : wall}
+        onChange={v => (walls ? onWalls(walls.map((k, i) => (i === now ? v : k))) : onFinish('wm', v))}>
+        <button type="button" className="link" aria-expanded={!!walls} onClick={() => { setNow(0); onWalls(walls ? null : Array(4).fill(wall)); }}>{walls ? 'Use one finish for all walls' : 'My walls are not all the same'}</button>
+        {walls && <WallTabs walls={walls} room={room} wall={now} onWall={setNow} />}
+      </Finishes>
+      <Finishes id="mat-ceiling" title="Ceiling" plural="ceilings" dict={window.CEILING_MATERIALS} value={ceiling} onChange={v => onFinish('cm', v)} />
+      <Finishes id="mat-furnishing" title="Furniture" plural="" dict={window.FURNISHING} value={furnishing} onChange={v => onFinish('fu', v)} />
+      <section className="finishes">
+        <h2 id="extras-title">Already in the room?</h2>
+        <p className="note">Only fill in what you have.</p>
+        <div className="extras" role="group" aria-labelledby="extras-title">
+          {EXTRAS.map(([k, , label, area, text]) => (
+            <div className="extra" key={k}>
+              <p><b id={`ex-${k}-name`}>{label}</b>{text}</p>
+              {area ? <NumberField id={`ex-${k}`} label={<span className="sr-only">{label} in {U.area}</span>} value={extras[k] || 0} optional unit={U.area} max={most} tooMuch={`Your walls are ${most} ${U.area} in total.`} onChange={v => onExtra(k, v)} />
+                : <NumberStepper value={extras[k] || 0} onChange={v => onExtra(k, v)} label={label} />}
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

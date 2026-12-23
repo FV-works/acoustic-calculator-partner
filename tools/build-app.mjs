@@ -11,8 +11,8 @@ if (!['letter', 'a4'].includes(config.paper)) throw new Error('config.json: pape
 
 if (config.accentColor && !/^#[0-9a-f]{6}$/i.test(config.accentColor)) throw new Error('config.json: accentColor must look like "#001a16"');
 
-const FILES = ['units.js', 'acoustics.js', 'products.js', 'data.js', 'product-specs.js', 'product-filters.js', 'state.js', 'wording.js', 'room-scene.js', 'report-pdf.js',
-  'kit-components.jsx', 'stage.jsx', 'ui-components.jsx', 'quote-flow.jsx', 'result-components.jsx',
+const FILES = ['units.js', 'acoustics.js', 'products.js', 'data.js', 'product-specs.js', 'product-filters.js', 'state.js', 'wording.js', 'drawing-parts.js', 'material-art.js', 'room-scene.js', 'report-pdf.js',
+  'kit-components.jsx', 'drawing.jsx', 'stage.jsx', 'ui-components.jsx', 'quote-flow.jsx', 'result-components.jsx',
   'step-room.jsx', 'step-materials.jsx', 'step-fixtures.jsx', 'step-result.jsx', 'calculator-app.jsx'];
 // Separate file, so the settings can also be changed in a finished website
 const settings = `window.CONFIG = ${JSON.stringify(config, null, 2)};\n`;

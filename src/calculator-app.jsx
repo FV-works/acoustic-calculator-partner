@@ -1,11 +1,14 @@
 /* The app: state, calculation and the frame around the four steps */
 const { useState, useEffect, useMemo, useRef } = React;
 const A = window.Acoustics, U = window.Units, W = window.Wording, C = window.CONFIG, secs = A.secs;
-const { UNKNOWN, EXTRAS, fourWalls, mostCommon } = window.Calculation;
+const { UNKNOWN, EXTRAS, mostCommon } = window.Calculation;
 const NL = C.quoteLanguage === 'nl';     // language of the quote mail, not of the app
 const PRODUCTS = window.PRODUCTS, NONE = [];
 /* Name in the menu, and the button that leads to the next step */
-const STEPS = [['Room', 'Choose materials'], ['Materials', 'Choose fixtures'], ['Fixtures', 'See the result'], ['Result', '']];
+const STEPS = [['Room', 'Next: materials'], ['Materials', 'Next: fixtures'], ['Fixtures', 'See the result'], ['Result', '']];
+const HOME = C.website && `https://${C.website.replace(/^https?:\/\//, '')}`, CONTACT = C.contactUrl || `mailto:${C.email}`;
+/* A finish in the drawing: its pattern, and whether it absorbs sound */
+const finish = (dict, k) => ({ art: window.LOOKS[k][2], soft: A.speech(dict[k]) >= 0.2 });
 
 function App() {
   const saved = useRef(window.Calculation.load()).current;
@@ -14,14 +17,15 @@ function App() {
   const [rt, setRt] = useState(saved.rt);
   const [fm, setFm] = useState(saved.fm), [wm, setWm] = useState(saved.wm), [cm, setCm] = useState(saved.cm), [fu, setFu] = useState(saved.fu);
   const [w4, setW4] = useState(saved.w4);     // four finishes, or null when all walls are the same
+  const [own, setOwn] = useState(saved.own);  // finishes the visitor chose; the others are our guess for this room type
   const [ex, setEx] = useState(saved.ex);
   const [added, setAdded] = useState(saved.added);     // wall panels added from the fixtures step, on top of what was entered in step 2
   const [qty, setQty] = useState(saved.qty);
   const [details, setDetails] = useState({ name: '', email: '', company: '', message: '', project: saved.pn, client: saved.client });
   const [announce, setAnnounce] = useState('');
 
-  useEffect(() => { window.Calculation.save({ step, pn: details.project, client: details.client, l, w, h, rt, fm, wm, cm, fu, w4, ex, qty, added }); },
-    [step, details.project, details.client, l, w, h, rt, fm, wm, cm, fu, w4, ex, qty, added]);
+  useEffect(() => { window.Calculation.save({ step, pn: details.project, client: details.client, l, w, h, rt, fm, wm, cm, fu, w4, own, ex, qty, added }); },
+    [step, details.project, details.client, l, w, h, rt, fm, wm, cm, fu, w4, own, ex, qty, added]);
 
   /* ── Calculation (see acoustics.js) ── */
   const use = window.ROOM_PRESETS[rt].use;
@@ -34,6 +38,7 @@ function App() {
     panels: { area: U.fromArea(ex.pn || 0), oct: window.EXTRAS.panel },      // take the place of the wall behind them
     extras: EXTRAS.filter(([k]) => k !== 'pn').map(([k, item, , area]) => A.scale(window.EXTRAS[item], area ? U.fromArea(ex[k] || 0) : ex[k] || 0)),
   }), [l, w, h, fm, wm, cm, fu, w4, ex]);
+  const finishes = useMemo(() => ({ floor: finish(window.FLOOR_MATERIALS, fm), ceiling: finish(window.CEILING_MATERIALS, cm), walls: (w4 || Array(4).fill(wm)).map(k => finish(window.WALL_MATERIALS, k)) }), [fm, wm, cm, w4]);
   const chosen = useMemo(() => { const list = PRODUCTS.filter(p => qty[p.n] > 0).map(p => ({ ...p, q: qty[p.n] })); return list.length ? list : NONE; }, [qty]);
   const base = useMemo(() => A.calculate(room, NONE, use), [room, use]);
   const calc = useMemo(() => (chosen.length ? A.calculate(room, chosen, use) : base), [room, chosen, use, base]);
@@ -48,17 +53,17 @@ function App() {
   const catalog = window.useCatalog(need, base);
 
   /* ── Changes ── */
+  /* A room type brings our guess of the finishes. What the visitor chose in step 2 stays. */
   const chooseType = key => {
-    const p = window.ROOM_PRESETS[key], old = window.ROOM_PRESETS[rt];
-    if (key === rt) return;
+    const p = window.ROOM_PRESETS[key];
     setRt(key);
-    // Materials the visitor entered are only replaced when they agree
-    const own = fm !== old.fl || wm !== old.wl || cm !== old.cl || fu !== old.fu || Object.values(ex).some(v => v > 0)
-      || JSON.stringify(w4) !== JSON.stringify(fourWalls(old.wl, old.extra || []));
-    if (own && !window.confirm('Use typical materials for this room type? Choose Cancel to keep the materials you entered.')) return;
-    setFm(p.fl); setWm(p.wl); setCm(p.cl); setFu(p.fu);
-    setEx({}); setAdded(0); setW4(fourWalls(p.wl, p.extra || []));
+    if (!own.fm) setFm(p.fl);
+    if (!own.wm) { setWm(p.wl); setW4(null); }
+    if (!own.cm) setCm(p.cl);
+    if (!own.fu) setFu(p.fu);
   };
+  const chooseFinish = (key, v) => { ({ fm: setFm, wm: setWm, cm: setCm, fu: setFu })[key](v); setOwn({ ...own, [key]: true }); };
+  const chooseWalls = list => { if (!list) setWm(mostCommon(w4)); setW4(list); setOwn({ ...own, wm: true }); };
   const addPanels = v => { setAdded(a => Math.max(0, a + v)); setEx(prev => ({ ...prev, pn: Math.max(0, (prev.pn || 0) + v) })); };
   const setExtra = (k, v) => { setEx(prev => ({ ...prev, [k]: v })); if (k === 'pn') setAdded(0); };
   const setQtyFor = (name, v) => setQty(prev => {
@@ -111,14 +116,18 @@ function App() {
   });
   const report = () => window.generateReportPDF({
     project: details.project.trim(), client: details.client.trim(), date: new Date().toLocaleDateString(C.locale, { year: 'numeric', month: 'long', day: 'numeric' }),
-    room, type: rt, calc, status, chosen, count, rows, notes, absorbers: window.absorbers(calc),
+    room, finishes, type: rt, calc, status, chosen, count, rows, notes, absorbers: window.absorbers(calc),
   });
 
+  /* Step 1 only tells what the room needs. How it sounds now is not known until the finishes are set. */
   const stage = (
-    <aside className="stage" aria-label="Live result">
+    <aside className="stage" aria-label={step === 1 ? 'Your room' : 'Live result'}>
       <div className="stage-in">
-        <div className="stage-draw"><RoomDrawing room={room} type={rt} fixtures={chosen} time={calc.after} calm={status.calm} dims /></div>
-        <div className="stage-read"><TimeScale calc={calc} on={on} calm={status.calm} /><Status {...status} /></div>
+        <div className="stage-draw">
+          <RoomDrawing room={room} type={rt} fixtures={step === 1 ? NONE : chosen} finishes={step === 1 ? undefined : finishes} time={step === 1 ? 0 : calc.after} level={calc.after / calc.before} calm={status.calm} dims />
+          {step > 1 && <p className="legend"><i className={status.calm ? 'calm' : ''}></i>{W.RINGS}</p>}
+        </div>
+        <div className="stage-read">{step === 1 ? <RoomGoal type={rt} calc={calc} /> : <><TimeScale calc={calc} on={on} calm={status.calm} /><Status {...status} /></>}</div>
         {step === 3 && (
           <div className="stage-list">
             <Selection chosen={chosen} calc={calc} onQty={setQtyFor} onClear={() => setQty({})} />
@@ -132,40 +141,42 @@ function App() {
       </div>
     </aside>
   );
-  const toForm = () => { const el = document.getElementById('contact-name'); el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); };
+  const toForm = id => { const el = document.getElementById(id); el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); };
 
   return (
     <div className="app">
       <LiveRegion message={announce} />
       <header className="top">
-        {C.logo ? <img src={C.logo} alt={C.brand} /> : <b>{C.brand}</b>}
+        <a className="logo" href={HOME} target="_blank" rel="noopener" aria-label={`${C.brand} website`}>{C.logo ? <img src={C.logo} alt="" /> : <b>{C.brand}</b>}</a>
         <nav aria-label="Steps"><ol>
-          {STEPS.map(([name], i) => <li key={name}><button type="button" aria-current={step === i + 1 ? 'step' : undefined} onClick={() => goTo(i + 1)}>{name}</button></li>)}
+          {STEPS.map(([name], i) => <li key={name}><button type="button" aria-current={step === i + 1 ? 'step' : undefined} onClick={() => goTo(i + 1)}><span>{i + 1}</span> {name}</button></li>)}
         </ol></nav>
-        <button type="button" className="link" onClick={restart}>Start again</button>
+        <div className="top-buttons">
+          <button type="button" className="btn btn-outline restart" onClick={restart} aria-label="Start again">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3.2 6.2A6.6 6.6 0 1 1 2.4 9.6M3 2.2v4.2h4.2" /></svg><span>Start again</span>
+          </button>
+          <a className="btn btn-soft" href={CONTACT} target={C.contactUrl ? '_blank' : undefined} rel="noopener"><span>Request info</span></a>
+        </div>
       </header>
 
       {step < 4 ? (
         <main className="work">
           <div className="pane">
             {step === 1 && <StepRoom {...{ l, w, h, setL, setW, setH, calc }} type={rt} onType={chooseType} />}
-            {step === 2 && <StepMaterials floor={fm} setFloor={setFm} ceiling={cm} setCeiling={setCm} furnishing={fu} setFurnishing={setFu} wall={wm} walls={w4}
-              onAllWalls={k => { setWm(k); if (w4) setW4(Array(4).fill(k)); }} onWall={(i, k) => setW4(w4.map((x, n) => (n === i ? k : x)))}
-              onToggleWalls={() => { if (w4) { setWm(mostCommon(w4)); setW4(null); } else setW4(Array(4).fill(wm)); }}
-              room={room} calc={calc} extras={ex} onExtra={setExtra} />}
+            {step === 2 && <StepMaterials type={rt} floor={fm} ceiling={cm} furnishing={fu} wall={wm} walls={w4} onFinish={chooseFinish} onWalls={chooseWalls} room={room} calc={calc} extras={ex} onExtra={setExtra} />}
             {step === 3 && <StepFixtures catalog={catalog} qty={qty} left={left} onQty={setQtyFor} />}
           </div>
           {stage}
         </main>
       ) : (
-        <StepResult calc={calc} room={room} type={rt} chosen={chosen} count={count} notes={notes} rows={rows} onFixtures={() => goTo(3)} onForm={toForm}
+        <StepResult calc={calc} room={room} finishes={finishes} type={rt} chosen={chosen} count={count} notes={notes} rows={rows} onFixtures={() => goTo(3)} onForm={toForm}
           form={<NextStep details={details} onDetails={setDetails} context={context} onReport={report} onAnnounce={setAnnounce} />} />
       )}
 
       {/* Narrow screens: the time and the next step stay in view */}
       <div className={`bar ${status.calm ? 'calm' : ''}`}>
-        <p><b>{secs(calc.after)} s</b> <span>{status.title}</span></p>
-        {step < 4 ? <Button onClick={() => goTo(step + 1)} aria-label={STEPS[step - 1][1]}>{STEPS[step][0]}</Button> : <Button onClick={toForm}>Quote or report</Button>}
+        {step === 1 ? <p><b>{W.goalText(calc)}</b> <span>Recommended</span></p> : <p><b>{secs(calc.after)} s</b> <span>{status.title}</span></p>}
+        {step < 4 ? <Button onClick={() => goTo(step + 1)} aria-label={STEPS[step - 1][1]}>{STEPS[step][0]}</Button> : <Button onClick={() => toForm('contact-name')}>Quote or report</Button>}
       </div>
     </div>
   );

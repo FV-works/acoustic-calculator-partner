@@ -75,6 +75,16 @@ function Field({ label, error, required = false, id: idProp, children, className
   );
 }
 
+/* One option out of a group, as a card: picture, name with one line of explanation, and a large check mark. The whole card is clickable. */
+const Choice = ({ group, name, text, picture, checked, onChoose }) => (
+  <label className={`choice ${checked ? 'on' : ''}`}>
+    <input type="radio" name={group} checked={checked} onChange={onChoose} />
+    {picture}
+    <span className="choice-text"><b>{name}</b> {text}</span>
+    <i className="check" aria-hidden="true"><svg width="16" height="12" viewBox="0 0 16 12"><path d="M1.5 6.2L5.8 10.5L14.5 1.5" /></svg></i>
+  </label>
+);
+
 /* Announces changes to screen readers. Always on the page, so they pick up every change. */
 const LiveRegion = ({ message }) => <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{message}</div>;
 
@@ -90,4 +100,4 @@ function DualRangeSlider({ min, max, step = 1, value: [lo, hi], onChange, labelM
   );
 }
 
-Object.assign(window, { Button, Cross, NumberStepper, NumberField, Field, LiveRegion, DualRangeSlider });
+Object.assign(window, { Button, Choice, Cross, NumberStepper, NumberField, Field, LiveRegion, DualRangeSlider });

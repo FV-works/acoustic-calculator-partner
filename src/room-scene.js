@@ -1,249 +1,157 @@
-/* The room as a drawing: a section along the longest side, to scale, in metres (y runs up from the floor).
+/* The room as a drawing: one-point perspective, seen along the longest side, to scale. Sizes in metres, y runs up.
  * Pure geometry, drawn by the screen as SVG and by the report as PDF. Nothing here affects the calculation.
  *
- * The lines follow a voice that bounces between floor, ceiling and walls. Their length is proportional to the
- * reverberation time, at one scale for every room: half the time gives half the lines. */
+ * The rings around the person who speaks are the reverberation: one ring for every tenth of a second, in every room.
+ * Half the time gives half the rings. */
 (function () {
-  const K = 0.5523;                                      // circle with four Bézier curves
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const { clamp, circle, rect, line, shift, fixture, sizeOf, SETTINGS, alone, plant } = window.DrawingParts;
+  const WIDEST = 3.6, DEEPEST = 2.6;       // a room that is wider or deeper than this (times its height or width) is drawn in part
+  const RING = .1, STEP = .052;            // seconds per ring, and the space between rings as a part of the width
+  const COARSE = 1.6;                      // patterns are drawn larger than real, or a brick wall turns grey
 
-  /* ── The voice ── */
-  const REACH = 30;                                      // metres of drawn path per second of reverberation (sound itself travels 343)
-  const RAYS = 12, FADE = 7, STEEP = .33;                // rays leave in all directions, except nearly straight up and down
-  function voice({ L, H, x, y, time }) {
-    const reach = REACH * Math.min(time, 8), steps = Array.from({ length: FADE }, () => []);
-    for (let i = 0; i < RAYS; i++) {
-      const left = i % 2, a = STEEP - Math.PI / 2 + (i - left + 0.62 + left * 0.75) / RAYS * (Math.PI - 2 * STEEP) + left * Math.PI;
-      let px = x, py = y, dx = Math.cos(a), dy = Math.sin(a), gone = 0;
-      while (gone < reach - 1e-6) {
-        const tx = dx > 0 ? (L - px) / dx : -px / dx, ty = dy > 0 ? (H - py) / dy : dy < 0 ? -py / dy : Infinity;
-        const wall = Math.min(tx, ty), fade = Math.min(FADE - 1, Math.floor(gone / reach * FADE + 1e-9));
-        const len = Math.min(wall, reach - gone, (fade + 1) / FADE * reach - gone);
-        if (len > 1e-6) steps[fade].push([px, py, px + dx * len, py + dy * len]);
-        px += dx * len; py += dy * len; gone += Math.max(len, 1e-6);
-        if (len >= wall - 1e-9) { if (tx <= ty) dx = -dx; else dy = -dy; }
-      }
-    }
-    return steps.map((lines, i) => ({ strength: 1 - i / FADE, lines }));
-  }
-
-  /* ── Shapes: lists of [command, ...points], ready for SVG and PDF ── */
-  const circle = (x, y, rx, ry = rx) => [['M', x + rx, y], ['C', x + rx, y + K * ry, x + K * rx, y + ry, x, y + ry], ['C', x - K * rx, y + ry, x - rx, y + K * ry, x - rx, y],
-    ['C', x - rx, y - K * ry, x - K * rx, y - ry, x, y - ry], ['C', x + K * rx, y - ry, x + rx, y - K * ry, x + rx, y], ['Z']];
-  const rect = (x, y, w, h) => [['M', x, y], ['L', x + w, y], ['L', x + w, y + h], ['L', x, y + h], ['Z']];
-  const round = (x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); const k = r * (1 - K); return [['M', x + r, y], ['L', x + w - r, y], ['C', x + w - k, y, x + w, y + k, x + w, y + r], ['L', x + w, y + h - r],
-    ['C', x + w, y + h - k, x + w - k, y + h, x + w - r, y + h], ['L', x + r, y + h], ['C', x + k, y + h, x, y + h - k, x, y + h - r], ['L', x, y + r], ['C', x, y + k, x + k, y, x + r, y], ['Z']]; };
-  const line = (...p) => p.map(([x, y], i) => [i ? 'L' : 'M', x, y]);
-
-  /* ── Fixtures ──
-   * Most are bodies of revolution: a profile (height from the top, radius, both 0-1) and a pattern of felt:
-   * ribs = upright slats, twist = how far they turn, waffle = both directions, rings = level lines, lobes = petal edge. */
-  const BODY = {
-    Toad: { r: [[0, .34], [.06, .46], [.28, .74], [.58, .93], [.84, 1], [1, .97]], ribs: 9 },
-    Nova: { r: [[0, .3], [.22, .86], [.5, 1], [.78, .86], [1, .3]], ribs: 25 },
-    Flora: { r: [[0, .56], [.4, .72], [1, 1]], ribs: 13, lobes: 1 },
-    Halo: { r: [[0, .62], [.12, .84], [.5, 1], [.88, .84], [1, .62]], ribs: 11, twist: .55, waffle: 1 },
-    Blaze: { r: [[0, .74], [.32, .83], [.64, .92], [.95, 1], [1, .98]], ribs: 13, twist: .42, waffle: 1, sharp: 1 },
-    Breeze: { r: [[0, .7], [.08, .84], [.3, .98], [.65, 1], [1, .95]], ribs: 23 },
-    Orbit: { r: [[0, .24], [.14, .56], [.52, 1], [.84, .72], [1, .36]], ribs: 7 },
-    Cloud: { r: [[0, .97], [.1, 1], [.45, .88], [.76, .64], [1, .3]], ribs: 13, rings: [.38, .7] },
-    Cone: { r: [[0, .02], [.5, .035], [.52, .1], [.88, 1], [1, 1]], sharp: 1 },
-    Float: { r: [[0, .68], [.12, .7], [.6, .82], [.61, 1], [1, 1]], sharp: 1 },
-    Sliced: { r: [[0, .4], [.08, .54], [.45, .86], [.86, 1], [1, .97]], rings: [.3, .52, .74] },
-    Twist: { r: [[0, .42], [.09, .7], [.5, 1], [.91, .7], [1, .42]], ribs: 11, twist: .8 },
-    Blooom: { r: [[0, .3], [.08, .5], [.42, .9], [.72, 1], [1, .84]], ribs: 7, lobes: 1 },
-    Edge: { r: [[0, .86], [.2, .74], [.5, .56], [.8, .78], [1, 1]], rings: [.09, .18, .27, .36, .45, .54, .63, .72, .81, .9] },
-    Drop: { r: [[0, .18], [.05, .38], [.34, .84], [.62, 1], [.88, .8], [1, .5]], ribs: 11, rings: [.56] },
-    Cage: { r: [[0, .22], [.1, .46], [.45, .86], [.86, 1], [1, .98]], ribs: 13, rings: [.93] },
-    Podge: { r: [[0, .5], [.12, .78], [.45, 1], [.85, .97], [1, .88]], ribs: 15, rings: [.88] },
-    Spott: { r: [[0, .24], [.26, .25], [.42, .52], [.68, 1], [.84, .94], [1, .66]], ribs: 11 },
-    Pyknic: { r: [[0, .62], [.33, 1], [.36, .97], [.361, .36], [.94, .62], [1, .63]], ribs: 7, sharp: 1 },
-    'Twist Floor': { r: [[0, .5], [.05, .78], [.3, 1], [.7, 1], [.95, .78], [1, .5]], ribs: 11, twist: 1.1 },
+  /* How each part is drawn. Colours are names: the screen and the report fill them in. px = line width in pixels or points */
+  const LOOKS = {
+    paper: { fill: 'paper', stroke: 'ink', px: 1 }, white: { fill: 'white', stroke: 'ink', px: 1.1 }, felt: { fill: 'felt', stroke: 'ink', px: 1 }, wire: { stroke: 'ink', px: 1 },
+    lamp: { fill: 'felt', stroke: 'lamp', px: 1.25 }, ribs: { stroke: 'lamp', px: .65 }, cable: { stroke: 'ink', px: .8 }, panel: { fill: 'felt', stroke: 'sage', px: 1 }, wall: { fill: 'white', stroke: 'sage', px: 1 }, art: { stroke: 'grain', px: 1 },
   };
-  /* Smooth outline: radius at a height, monotone between the given points */
-  const radius = ({ r, sharp }, t) => {
-    const i = clamp(r.findIndex(p => p[0] >= t) - 1, 0, r.length - 2), [a, ra] = r[i], [b, rb] = r[i + 1];
-    const f = clamp((t - a) / (b - a || 1), 0, 1);
-    if (sharp) return ra + (rb - ra) * f;
-    const slope = n => { if (n <= 0 || n >= r.length - 1) return null; const d0 = (r[n][1] - r[n - 1][1]) / (r[n][0] - r[n - 1][0]), d1 = (r[n + 1][1] - r[n][1]) / (r[n + 1][0] - r[n][0]); return d0 * d1 <= 0 ? 0 : 2 * d0 * d1 / (d0 + d1); };
-    const d = (rb - ra) / (b - a), m0 = slope(i) ?? 1.5 * d - (slope(i + 1) ?? d) / 2, m1 = slope(i + 1) ?? 1.5 * d - (slope(i) ?? d) / 2, h = b - a;
-    return ra * (2 * f ** 3 - 3 * f ** 2 + 1) + m0 * h * (f ** 3 - 2 * f ** 2 + f) + rb * (3 * f ** 2 - 2 * f ** 3) + m1 * h * (f ** 3 - f ** 2);
-  };
-  /* cx = centre, top = height of the top, w and h in metres */
-  function body(b, cx, top, w, h) {
-    const N = b.sharp ? null : 22, at = b.sharp ? b.r.map(p => p[0]) : Array.from({ length: N + 1 }, (_, i) => i / N);
-    const R = t => radius(b, t) * w / 2, y = t => top - t * h;
-    const right = at.map(t => [cx + R(t), y(t)]), left = at.map(t => [cx - R(t), y(t)]).reverse();
-    const lines = [];
-    const ribs = b.ribs || 0, foot = b.lobes ? 1 - Math.min(.16, w / 2 / ribs * 1.1 / h) : 1;
-    let outline = [...line(...right, ...left), ['Z']];
-    if (b.lobes) {            // petal edge: a row of small arcs, wider in the middle like the ribs above them
-      const xs = Array.from({ length: ribs + 1 }, (_, i) => cx - R(1) * Math.cos(Math.PI * i / ribs));
-      const side = at.filter(t => t <= foot);
-      outline = [...line(...[...side].reverse().map(t => [cx - R(t), y(t)]), ...side.map(t => [cx + R(t), y(t)])), ['L', xs[ribs], y(foot)]];
-      for (let i = ribs; i > 0; i--) outline.push(['C', xs[i], y(1) - .01 * h, xs[i - 1], y(1) - .01 * h, xs[i - 1], y(foot)]);
-      outline.push(['Z']);
+
+  /* The eye stands in front of the open side. to(x, y, z) = where a point z metres into the room is on the drawing */
+  function camera(W, H) {
+    const eye = Math.min(1.5, H * .56), far = Math.max(3.4, W * .8), cx = W / 2, at = z => far / (far + z);
+    return { at, to: (x, y, z) => { const s = at(z); return [cx + (x - cx) * s, eye + (y - eye) * s]; } };
+  }
+  const map = (d, f) => d.map(([c, ...p]) => { const out = [c]; for (let i = 0; i < p.length; i += 2) out.push(...f(p[i], p[i + 1])); return out; });
+
+  /* ── People and furniture: rows from front to back ── */
+  function arrange(scene, W, L, H) {
+    const set = SETTINGS[scene] || SETTINGS.other, k = Math.min(1, H * .9 / 1.8), space = W / k;
+    if (space < 2.1 || L < 1.2) return [{ x: W / 2 - .3 * k, z: L * .4, k, ...alone(), first: true }];
+    const rows = clamp(Math.round(L / set.every), 1, 4), out = [];
+    for (let r = 0; r < rows; r++) {
+      const z = rows === 1 ? L * .3 : L * (r + .5) / rows;
+      if (set.gap == null) { const first = r === Math.min(1, rows - 1); out.push({ x: 0, z, k, ...set.group(space, first), first }); continue; }
+      const w = set.group(space - .9, false).w, n = clamp(Math.floor((space - .7 + set.gap) / (w + set.gap)), 1, 5), free = (space - n * w) / (n + 1);
+      for (let i = 0; i < n; i++) { const first = !r && i === (n - 1 >> 1); out.push({ x: (free + i * (w + free)) * k, z, k, ...set.group(space - .9, first), first }); }
+      if (set.plants && !r && free > .9) [free / 2, space - free / 2].forEach(x => out.push({ x: x * k, z: z + .01, k, parts: plant(0, Math.min(1.1, free / 1.3)) }));
     }
-    const curve = (phase, turn) => {
-      const pts = (b.sharp ? at : at.filter((_, i) => i % 2 === 0)).filter(t => t <= foot + .001).map(t => { const a = phase + turn * (t - .5); return Math.abs(a) > Math.PI / 2 ? null : [cx + R(t) * Math.sin(a), y(t)]; });
-      let run = [];
-      pts.concat(null).forEach(p => { if (p) run.push(p); else { if (run.length > 1) lines.push(line(...run)); run = []; } });
-    };
-    for (let i = 0; i < ribs; i++) {
-      const spread = b.twist ? Math.PI + b.twist : Math.PI, phase = -spread / 2 + spread * (i + (b.lobes ? 0 : .5)) / ribs;
-      if (b.lobes && !i) continue;
-      curve(phase, b.twist || 0); if (b.waffle) curve(phase, -b.twist);
-    }
-    (b.rings || []).forEach(t => lines.push(line([cx - R(t), y(t)], [cx + R(t), y(t)])));
-    return { outline, lines };
+    return out;
   }
 
-  /* Width along the wall, height and mounting of a fixture, from its catalogue size */
-  function sizeOf(p) {
-    const n = (p.dim || '').match(/\d+/g)?.map(v => v / 1000) || [], f = p.f;
-    if (f === 'Line') return { w: n[0], h: .3 };                          // 200–400 mm high
-    if (f === 'Column') return p.mt === 'Wall' ? { w: n[1], h: n[0] } : { w: n[0], h: n[1] };
-    if (f === 'Macaron' || f === 'JoJo') return { w: n[0], h: n[0] };       // a disc, seen from the front
-    if (n.length === 3) return { w: Math.max(n[0], n[1]), h: n[2] };
-    return { w: n[0] || 1, h: n[1] || .3 };
-  }
-  function fixture(p, cx, top, k = 1) {
-    const s = sizeOf(p), w = s.w * k, h = s.h * k, x = cx - w / 2, b = BODY[/Twist Floor/.test(p.n) ? 'Twist Floor' : p.f];
-    if (b) return body(b, cx, top, w, h);
-    if (p.f === 'Macaron' || p.f === 'JoJo') return { outline: circle(cx, top - w / 2, w / 2), lines: p.f === 'JoJo' ? [line([cx - w / 2, top + .3 * k], [cx - w / 2, top - w * .62])] : [circle(cx, top - w / 2, w * .44)] };
-    if (p.f === 'Wing') return { outline: [['M', x, top - h * .1], ['C', x + w * .1, top - h * 1.32, x + w * .9, top - h * 1.32, x + w, top - h * .1], ['C', x + w * .86, top + h * .04, x + w * .8, top - h * .02, x + w * .74, top - h * .12], ['C', x + w * .62, top - h * .3, x + w * .38, top - h * .3, x + w * .26, top - h * .12], ['C', x + w * .2, top - h * .02, x + w * .14, top + h * .04, x, top - h * .1], ['Z']], lines: [] };
-    if (p.f === 'Bold') { const n = 10, t = w / 34; return { outline: Array.from({ length: n }, (_, i) => rect(x + i * (w - t) / (n - 1), top - h, t, h)).flat(), lines: [line([x, top - h * .2], [x + w, top - h * .2])] }; }
-    const lines = [];
-    if (p.f === 'Column') {
-      const upright = h > w, long = upright ? h : w, n = Math.round(long / .13);
-      for (let i = 1; i < n; i++) { const t = i / n; lines.push(upright ? line([x, top - t * h], [x + w, top - t * h]) : line([x + t * w, top], [x + t * w, top - h])); }
-      [.3, .7].forEach(t => lines.push(upright ? line([x + t * w, top], [x + t * w, top - h]) : line([x, top - t * h], [x + w, top - t * h])));
-    } else lines.push(line([x, top - h * .93], [x + w, top - h * .93]));    // Line: the light runs along the bottom
-    return { outline: rect(x, top - h, w, h), lines };
-  }
-
-  /* Where the fixtures hang: along the room, each with space for its own width, so every fixture someone adds shows up.
-   * When one row gets crowded, every second one belongs to a row behind (`back`), drawn paler. More than two rows are not drawn. */
-  const row = (list, n) => { const out = [], used = list.map(() => 0), all = list.reduce((s, x) => s + x.q, 0);
+  /* ── Fixtures: spread evenly over the ceiling, along the walls or on the floor ──
+   * Different fixtures are mixed evenly, so every fixture someone adds shows up while there is space. */
+  const sum = list => list.reduce((s, x) => s + x.q, 0);
+  const mix = (list, n) => { const out = [], used = list.map(() => 0), all = sum(list);
     for (let i = 0; i < n; i++) { let best = 0; list.forEach((x, j) => { if (x.q * (i + 1) / all - used[j] > list[best].q * (i + 1) / all - used[best] + 1e-9) best = j; }); used[best]++; out.push(list[best]); }
     return out; };
-  function place(fixtures, L, D, H, spots) {
-    const on = mt => fixtures.filter(f => (mt === 'air' ? !/Wall|Floor/.test(f.mt) : f.mt.startsWith(mt))), sum = list => list.reduce((s, x) => s + x.q, 0);
-    const lineUp = (list, n, rows) => {
-      const all = row(list, n).map((f, i) => ({ f, w: Math.min(sizeOf(f).w, L - .1), back: rows > 1 && i % 2 === 1 })), total = all.reduce((s, a) => s + a.w, 0); let at = 0;
-      all.forEach(a => { a.x = (at + a.w / 2) / total * L; at += a.w; });
-      const [a, b] = [all[0], all[n - 1]], lo = Math.max(a.x, a.w / 2 + .05), hi = Math.min(b.x, L - b.w / 2 - .05), from = a.x, k = n > 1 ? (hi - lo) / (b.x - from) : 0;
-      all.forEach(p => { p.x = clamp(lo + (p.x - from) * k, p.w / 2 + .05, L - p.w / 2 - .05); });
-      return all;
-    };
-    const free = (spots, gap) => spots.every((a, i) => spots.every((b, j) => j <= i || a.back !== b.back || b.x - a.x >= (a.w + b.w) / 2 * (1 + gap) + .04));
-    const spread = (list, rows) => {
-      const n = sum(list); if (!n) return [];
-      const most = Math.min(n, Math.ceil(rows * L / Math.min(...list.map(f => sizeOf(f).w))));
-      for (let i = most; i > 1; i--) {
-        const one = lineUp(list, i, 1); if (free(one, rows > 1 ? .6 : .1)) return one;
-        const two = lineUp(list, i, rows); if (rows > 1 && free(two, 0)) return two;
+  const deepOf = f => { const n = (f.dim || '').match(/\d+/g)?.map(v => v / 1000) || []; return n.length === 3 ? Math.min(n[0], n[1]) : f.f === 'Line' || f.f === 'Column' ? .3 : sizeOf(f).w; };
+  function hang(list, W, L) {
+    for (let n = Math.min(sum(list), 60); n > 0; n--) {
+      const all = mix(list, n).map(f => ({ f, w: Math.min(sizeOf(f).w, W - .1), deep: deepOf(f) }));
+      let best = null;
+      for (let rows = 1; rows <= n; rows++) {
+        const cut = Array.from({ length: rows }, (_, r) => all.slice(Math.round(r * n / rows), Math.round((r + 1) * n / rows))).sort((a, b) => b.length - a.length);
+        if (cut.some(r => r.reduce((s, a) => s + a.w + .08, 0) > W) || cut.some(r => Math.max(...r.map(a => a.deep)) > L / rows)) continue;
+        const score = Math.abs(Math.log((W / cut[0].length) / (L / rows) / .62));
+        if (!best || score < best.score) best = { score, cut };
       }
-      return lineUp(list, 1, 1);
-    };
-    const hung = spread(on('air'), D < 2 ? 1 : 2).map(({ f, x, back }) => {
-      const s = sizeOf(f), k = Math.min(1, H * .45 / s.h, (L - .1) / s.w), h = s.h * k, disc = f.f === 'Macaron' || f.f === 'JoJo';
+      if (best) return best.cut.flatMap((row, r) => { let at = 0; const free = (W - row.reduce((s, a) => s + a.w, 0)) / row.length; return row.map(a => { const x = at + free / 2 + a.w / 2; at += a.w + free; return { f: a.f, x, z: L * (r + .5) / best.cut.length, r }; }); });
+    }
+    return [];
+  }
+  /* Every fixture: { x, z, on: wall, shapes: [[look, list]] } with x along the width, or along the wall it hangs on */
+  function place(fixtures, W, L, H) {
+    const on = mt => fixtures.filter(f => (mt === 'air' ? !/Wall|Floor/.test(f.mt) : f.mt.startsWith(mt))), out = [];
+    const put = (f, x, top, k, where, cables = []) => { const { outline, lines } = fixture(f, x, top, k); out.push({ name: f.n, x, ...where, shapes: [['cable', cables], ['lamp', [outline]], ['ribs', lines]] }); };
+    hang(on('air'), W, L).forEach(({ f, x, z }) => {
+      const s = sizeOf(f), k = Math.min(1, H * .45 / s.h, (W - .1) / s.w), h = s.h * k, disc = f.f === 'Macaron' || f.f === 'JoJo';
       const top = f.mt === 'Ceiling baffle' ? H - Math.min(.35, H * .1) : Math.min(H - Math.min(.1, H * .04), Math.max(2.12 + h, H - 2));
       const half = s.w * k * (disc ? .28 : f.f === 'Line' || f.f === 'Column' || f.f === 'Wing' || f.mt === 'Ceiling baffle' ? .36 : .12), end = top - (disc ? s.w * k * .08 : 0);
-      return { ...fixture(f, x, top, k), back, cables: [line([x - half, H], [x - half, end]), line([x + half, H], [x + half, end])] };
+      put(f, x, top, k, { z }, [line([x - half, H], [x - half, end]), line([x + half, H], [x + half, end])]);
     });
-    const wall = spread(on('Wall'), 1).map(({ f, x }) => { const s = sizeOf(f), k = Math.min(1, H * .7 / s.h); return { ...fixture(f, x, Math.min(H * .95, 1.9 + s.h * k / 2), k), cables: [] }; });
-    const floor = on('Floor'), stand = row(floor, Math.min(sum(floor), spots.length)).map((f, i) => { const s = sizeOf(f), k = Math.min(1, H * .92 / s.h); return { ...fixture(f, spots[i], s.h * k, k), cables: [] }; });
-    return { hung, wall, stand };
+    const wall = on('Wall'), walls = mix(wall, Math.min(sum(wall), 2 * Math.max(1, Math.floor(L / Math.max(...wall.map(f => sizeOf(f).w + .2), .5))))), side = Math.ceil(walls.length / 2);
+    walls.forEach((f, i) => { const s = sizeOf(f), k = Math.min(1, H * .7 / s.h), left = i % 2 === 0, n = left ? side : walls.length - side, z = L * ((i >> 1) + .5) / n; put(f, z, Math.min(H * .95, 1.75 + s.h * k / 2), k, { z, on: left ? 'left' : 'right' }); });
+    const floor = on('Floor'), n = Math.min(sum(floor), 8);
+    mix(floor, n).forEach((f, i) => { const s = sizeOf(f), k = Math.min(1, H * .92 / s.h), z = L * ((i >> 1) + .7) / Math.ceil(n / 2 + .4); put(f, i % 2 ? W - s.w * k / 2 - .15 : s.w * k / 2 + .15, s.h * k, k, { z }); });
+    return out;
   }
 
-  /* ── People and furniture: what the room is for ──
-   * Figures are thick rounded lines ({ d, w } with w in metres). `me` = the person who speaks. */
-  const limb = (w, ...p) => ({ d: line(...p), w });
-  const head = (x, y, r) => ({ d: circle(x, y, r), solid: 1 });
-  const seated = (x, dir) => [head(x + .03 * dir, 1.2, .105), limb(.2, [x - .01 * dir, .97], [x - .06 * dir, .56]), limb(.14, [x - .05 * dir, .52], [x + .36 * dir, .53], [x + .34 * dir, .08], [x + .43 * dir, .06]), limb(.075, [x + .02 * dir, .98], [x + .13 * dir, .78], [x + .4 * dir, .8])];
-  const behind = x => [head(x, 1.2, .105), limb(.36, [x, .87], [x, .72])];
-  const standing = (x, dir) => [head(x + .02 * dir, 1.65, .11), limb(.24, [x, 1.36], [x, .98]), limb(.13, [x - .05 * dir, .92], [x - .07 * dir, .07], [x + .02 * dir, .065]), limb(.13, [x + .05 * dir, .92], [x + .1 * dir, .07], [x + .19 * dir, .065]),
-    limb(.075, [x + .05 * dir, 1.4], [x + .2 * dir, 1.14], [x + .42 * dir, 1.26]), limb(.075, [x - .09 * dir, 1.4], [x - .13 * dir, 1.12], [x - .1 * dir, .9])];
-  const chair = (x, dir) => [line([x - .27 * dir, .88], [x - .2 * dir, .43], [x + .2 * dir, .43]), line([x - .16 * dir, .43], [x - .2 * dir, 0]), line([x + .16 * dir, .43], [x + .2 * dir, 0])];
-  const table = (x, w, y = .74) => [round(x, y - .035, w, .035, .017), line([x + .18, y - .035], [x + .1, 0]), line([x + w - .18, y - .035], [x + w - .1, 0])];
-  const plant = (x, k = 1) => [[['M', x - .15 * k, .34 * k], ['L', x - .11 * k, 0], ['L', x + .11 * k, 0], ['L', x + .15 * k, .34 * k], ['Z']],
-    ...[-1.05, -.7, -.36, 0, .33, .72, 1.08].map((a, i) => { const len = [.55, .74, .92, 1.04, .88, .78, .5][i] * k, bx = x + a * .05, by = .34 * k, tx = bx + Math.sin(a) * len, ty = by + Math.cos(a) * len, nx = Math.cos(a) * .075 * k, ny = -Math.sin(a) * .075 * k, mx = bx + Math.sin(a * .7) * len * .5, my = by + Math.cos(a * .7) * len * .5;
-      return [['M', bx, by], ['C', mx - nx * 1.4, my - ny * 1.4, tx - nx, ty - ny - .05 * k, tx, ty], ['C', tx + nx, ty + ny - .05 * k, mx + nx * 1.4, my + ny * 1.4, bx, by], ['Z']]; })];
-
-  /* One group of people and furniture: width and what is in it. `mouth` = where the voice starts */
-  const GROUPS = {
-    talk: w => { const t = clamp(w - 1.5, .7, 5.4), n = Math.floor((t - .5) / .95); return { w: t + 1.1, people: [seated(.32, 1), seated(t + .78, -1), ...Array.from({ length: Math.max(0, n) }, (_, i) => behind(.55 + t * (i + 1) / (n + 1)))], furniture: [...chair(.3, 1), ...chair(t + .8, -1)], front: table(.55, t), mouth: [.45, 1.18] }; },
-    desks: () => ({ w: 2.9, people: [seated(.35, 1), seated(2.55, -1)], furniture: [...chair(.33, 1), ...chair(2.57, -1)], front: [...table(.6, 1.7), line([1.24, .74], [1.24, .84], [1.16, .84], [1.2, 1.2]), line([1.66, .74], [1.66, .84], [1.74, .84], [1.7, 1.2])], mouth: [.48, 1.18] }),
-    cafe: () => ({ w: 1.75, people: [seated(.32, 1), seated(1.43, -1)], furniture: [...chair(.3, 1), ...chair(1.45, -1)], front: [round(.54, .705, .67, .035, .017), line([.875, .705], [.875, .02]), line([.68, .015], [1.07, .015])], mouth: [.45, 1.18] }),
-    pair: () => ({ w: 1.5, people: [standing(.35, 1), standing(1.15, -1)], furniture: [], front: [], mouth: [.48, 1.62] }),
-  };
-  const kindOf = type => (/meeting|private|treatment|other|library/i.test(type) ? 'talk' : /office|call/i.test(type) ? 'desks' : /class|auditor/i.test(type) ? 'rows' : /restaurant|caf|canteen|break|lounge|waiting/i.test(type) ? 'cafe' : 'pair');
-  const shift = (cmds, x, k) => cmds.map(([c, ...p]) => [c, ...p.map((v, i) => (i % 2 ? v * k : v * k + x))]);
-  function setting(type, L, H) {
-    const k = Math.min(1, H * .9 / 1.8), out = { people: [], furniture: [], front: [], mouth: null, spots: [], plants: [] }, kind = kindOf(type), len = L / k;
-    const add = (g, x) => { const at = d => shift(d, x * k, k);
-      g.people.forEach(p => out.people.push({ speaks: !out.mouth && p === g.people[0], parts: p.map(q => ({ ...q, d: at(q.d), w: q.w && q.w * k })) }));
-      out.furniture.push(...g.furniture.map(at)); out.front.push(...g.front.map(at)); if (!out.mouth) out.mouth = [(g.mouth[0] + x) * k, g.mouth[1] * k]; };
-    const speaker = { people: [standing(0, 1)], furniture: [], front: [], mouth: [.13, 1.62] };
-    if (len < 2.1) { add(speaker, len / 2 - .1); return out; }
-    if (kind === 'rows') {
-      const at = Math.min(.9, len * .16), from = Math.min(2.6, len * .42), step = 1.22, n = Math.max(1, Math.floor((len - from - .5) / step));
-      add(speaker, at);
-      for (let i = 0; i < n; i++) add({ people: [seated(.62, -1)], furniture: chair(.64, -1), front: /class/i.test(type) ? [round(0, .705, .36, .03, .015), line([.08, .705], [.08, 0])] : [], mouth: [0, 0] }, from + i * step);
-      out.spots = [L - .45, (at + from) / 2 * k + .1];
-      return out;
+  /* ── The voice ──
+   * Rings around a point, cut off at the edges of the drawing. Returns [{ d, opacity }], the inner ring first.
+   * level = how loud the echo still is, compared with the room without fixtures */
+  function rings({ W, H, mouth: [x, y] }, time, level = 1) {
+    const n = Math.min(time, 6) / RING, out = [];
+    for (let i = 1; i < n + 1 - 1e-9; i++) {
+      const r = i * STEP * W, cuts = [0, Math.PI * 2];
+      [[(0 - x) / r, 0], [(W - x) / r, 0], [(0 - y) / r, 1], [(H - y) / r, 1]].forEach(([v, sine]) => { if (Math.abs(v) < 1) (sine ? [Math.asin(v), Math.PI - Math.asin(v)] : [Math.acos(v), -Math.acos(v)]).forEach(a => cuts.push((a + Math.PI * 2) % (Math.PI * 2))); });
+      cuts.sort((a, b) => a - b);
+      const d = [];
+      for (let j = 1; j < cuts.length; j++) {
+        const a = cuts[j - 1], b = cuts[j], m = (a + b) / 2, px = x + r * Math.cos(m), py = y + r * Math.sin(m);
+        if (b - a < 1e-6 || px < 0 || px > W || py < 0 || py > H) continue;
+        const parts = Math.ceil((b - a) / .8), t = (b - a) / parts, k = 4 / 3 * Math.tan(t / 4) * r;
+        d.push(['M', x + r * Math.cos(a), y + r * Math.sin(a)]);
+        for (let q = 0; q < parts; q++) { const u = a + q * t, v = u + t; d.push(['C', x + r * Math.cos(u) - k * Math.sin(u), y + r * Math.sin(u) + k * Math.cos(u), x + r * Math.cos(v) + k * Math.sin(v), y + r * Math.sin(v) - k * Math.cos(v), x + r * Math.cos(v), y + r * Math.sin(v)]); }
+      }
+      if (d.length) out.push({ d, opacity: +(Math.min(1, n + 1 - i) * (1 - .85 * (i - 1) / Math.max(n, 6)) * (.3 + .7 * level)).toFixed(3) });
     }
-    const gap = { talk: 1.6, desks: 1.5, cafe: .75, pair: 2.4 }[kind], one = GROUPS[kind](Math.min(len - 1, len > 9 ? 5.2 : 6.5));
-    const fits = Math.max(1, Math.floor((len - .5 + gap) / (one.w + gap))), free = (len - fits * one.w) / (fits + 1);
-    for (let i = 0; i < fits; i++) add(one, free + i * (one.w + free));
-    out.spots = Array.from({ length: fits + 1 }, (_, i) => (i * (one.w + free) + free / 2) * k).reverse();
-    if ((kind === 'pair' || kind === 'desks') && free > 1.05) out.plants = out.spots.map(x => [x, Math.min(1, (free - .25) / 1.55) * k]);
     return out;
   }
 
-  /* Felt panels on the back wall, in a row at ear height. `share` = part of all walls they cover */
-  function onWall(share, L, H) {
-    const area = Math.min(1, share) * L * H, w = Math.min(1.2, L * .3), most = Math.max(1, Math.floor((L - .3) / (w + .15)));
-    if (area < .05) return [];
-    const n = Math.min(most, Math.max(1, Math.ceil(area / (w * 1.2)))), h = Math.min(H - .3, area / (n * w)), y = clamp(1.5 - h / 2, .12, Math.max(.12, H - h - .15));
-    return Array.from({ length: n }, (_, i) => rect(L * (i + .5) / n - w / 2, y, w, h));
-  }
-
-  const LONGEST = 3.6;     // a room longer than this many times its height is drawn in part
-  /* Everything together. fixtures = products with q · time = reverberation time in seconds ·
-   * soft = how much of speech floor, walls and ceiling absorb (0-1) · panels = part of the walls with felt panels */
-  function scene({ l, w, h, type, fixtures = [], time, soft = {}, panels = 0 }) {
-    const real = Math.max(l, w), L = Math.min(real, h * LONGEST), D = Math.min(l, w), H = h, set = setting(type, L, H);
-    const { hung, wall, stand } = place(fixtures.map(f => ({ ...f, q: Math.ceil(f.q * L / real) })), L, D, H, set.spots);
-    return { L, H, cut: real > L, ...set, hung, wall, stand, panels: onWall(panels, L, H),
-      plants: set.plants.slice(stand.length).flatMap(([x, k]) => plant(0, k).map(d => shift(d, x, 1))),
-      soft: [[rect(0, H - .09, L, .09), soft.ceiling], [rect(0, 0, L, .05), soft.floor], [rect(0, 0, .06, H), soft.walls], [rect(L - .06, 0, .06, H), soft.walls]].filter(x => x[1] > .12),
-      voice: voice({ L, H, x: set.mouth[0], y: set.mouth[1], time }) };
-  }
-
-  /* The scene as a short list of paths, back to front. Colours are names: the screen and the report fill them in.
-   * px = line width in pixels or points, m = line width in metres */
-  function layers(s, calm) {
-    const out = [], put = (list, style) => { const d = list.flat(); if (d.length) out.push({ d, ...style }); };
-    const lamp = (list, cable = 'ink', edge = 'lamp') => { put(list.flatMap(f => f.cables), { stroke: cable, px: .8 }); put(list.map(f => f.outline), { fill: 'felt', stroke: edge, px: 1.2 }); put(list.flatMap(f => f.lines), { stroke: edge, px: .6 }); };
-    s.soft.forEach(([d, a]) => put([d], { fill: 'sage', opacity: Math.min(1, a) }));
-    put(s.panels, { fill: 'felt', stroke: 'sage', px: .8 });
-    s.voice.forEach(v => put(v.lines.map(([a, b, c, d]) => line([a, b], [c, d])), { stroke: calm ? 'calm' : 'echo', px: 1.1, opacity: +(v.strength ** 1.1 * (calm ? .46 : .66)).toFixed(3), voice: true }));
-    lamp(s.wall); lamp(s.hung.filter(f => f.back), 'sage', 'sage');
-    put([...s.furniture, ...s.plants], { fill: 'paper', stroke: 'ink', px: 1.1 });
-    [false, true].forEach(speaks => {
-      const parts = s.people.filter(p => p.speaks === speaks).flatMap(p => p.parts), color = speaks ? 'ink' : 'people';
-      put(parts.filter(q => q.solid).map(q => q.d), { fill: color });
-      [...new Set(parts.filter(q => !q.solid).map(q => q.w))].forEach(w => put(parts.filter(q => q.w === w).map(q => q.d), { stroke: color, m: w }));
+  /* ── Everything together ──
+   * scene = setting of the room type · fixtures = products with q · panels = part of the walls with felt panels (0-1)
+   * finishes = { floor, ceiling, walls: [length, width, length, width] }, each { art, soft }; without them the surfaces stay empty */
+  function scene({ l, w, h, scene: kind, fixtures = [], panels = 0, finishes, empty }) {
+    const long = Math.max(l, w), wide = Math.min(l, w), H = h, W = Math.min(wide, H * WIDEST), L = Math.min(long, W * DEEPEST), cam = camera(W, H);
+    const back = [], items = [], put = (list, d, look, s = 1) => d.length && list.push({ d, ...LOOKS[look], ...(s < 1 ? { px: LOOKS[look].px * Math.max(.5, s) } : {}) });
+    const sides = l >= w ? [0, 1, 2] : [3, 0, 1];                  // which of the four walls is left, at the back and right
+    const plane = { floor: (x, z) => cam.to(x, 0, z), ceiling: (x, z) => cam.to(x, H, z), left: (z, y) => cam.to(0, y, z), right: (z, y) => cam.to(W, y, z), back: (x, y) => cam.to(x, y, L) };
+    const surfaces = [['ceiling', W, L, finishes?.ceiling], ['floor', W, L, finishes?.floor], ['left', L, H, finishes?.walls[sides[0]]], ['right', L, H, finishes?.walls[sides[2]]], ['back', W, H, finishes?.walls[sides[1]]]];
+    surfaces.forEach(([name, a, b, look]) => {
+      back.push({ d: map(rect(0, 0, a, b), plane[name]), fill: look?.soft ? 'felt' : name === 'back' ? 'white' : 'paper' });
+      if (look) put(back, window.materialArt(look.art, a / COARSE, b / COARSE).flatMap(d => map(d, (x, y) => plane[name](x * COARSE, y * COARSE))), 'art', cam.at(name === 'back' ? L : L * .3));
     });
-    put(s.front, { fill: 'white', stroke: 'ink', px: 1.2 });
-    lamp([...s.stand, ...s.hung.filter(f => !f.back)]);
-    // Floor, walls and ceiling; a break line where the drawing stops short of the real length
-    const { L, H } = s, z = H * .035;
-    put([s.cut ? [['M', L, H], ['L', 0, H], ['L', 0, 0], ['L', L, 0], ['L', L, H / 2 - z], ['L', L - z, H / 2 - z / 3], ['L', L + z, H / 2 + z / 3], ['L', L, H / 2 + z], ['Z']] : rect(0, 0, L, H)], { stroke: 'ink', px: 1.6 });
-    return out;
+    // Felt panels at ear height, on the back wall and along both sides
+    const covered = Math.min(1, panels);
+    if (covered > .004) [['back', W], ['left', L], ['right', L]].forEach(([name, a]) => {
+      const area = covered * a * H, high = Math.min(H - .3, Math.max(1.2, area / (a - .3))), y = clamp(1.45 - high / 2, .15, H - high - .15), n = Math.max(1, Math.round(area / high / 1.2)), one = Math.min(area / high / n, (a - .2) / n - .06);
+      put(back, Array.from({ length: n }, (_, i) => rect(a * (i + .5) / n - one / 2, y, one, high)).flatMap(d => map(d, plane[name])), 'panel');
+    });
+    const groups = empty ? [] : arrange(kind, W, L, H);
+    // What hangs on the walls: [wall, place along it, width, what]
+    if (!empty && covered < .1) (SETTINGS[kind] || SETTINGS.other).walls?.forEach(([name, at, size, what]) => {
+      const a = name === 'back' ? W : L, k = Math.min(1, H / 2.6), one = Math.min(size, a * .8) * k, x0 = clamp(a * at - one / 2, .1, a - one - .1), add = (d, look) => put(back, d.flatMap(p => map(p, plane[name])), look);
+      if (what === 'screen') add([rect(x0, 1.05 * k, one, one * .56)], 'wall');
+      if (what === 'board') add([rect(x0, .95 * k, one, 1.15 * k)], 'wall');
+      if (what === 'books') { add([rect(x0, 0, one, 2 * k)], 'wall'); add(window.DrawingParts.books(x0, .05, one, 1.95 * k), 'art'); }
+      if (what === 'frames') { const n = Math.max(1, Math.floor((a - .8) / 2)); add(Array.from({ length: n }, (_, i) => { const w1 = [.9, .6, 1.15][i % 3], h1 = [.7, .85, .75][i % 3] * k; return rect(a * (i + .5) / n - w1 / 2, 1.55 * k - h1 / 2, w1, h1); }), 'wall'); }
+    });
+    back.push({ d: [...map(rect(0, 0, W, H), plane.back), ...[[0, 0], [W, 0], [W, H], [0, H]].flatMap(([x, y]) => line([x, y], cam.to(x, y, L)))], stroke: 'sage', px: 1.1 });
+
+    // Furniture, people and fixtures, from back to front
+    const share = W * L / (wide * long), lamps = place(fixtures.map(f => ({ ...f, q: Math.ceil(f.q * share - 1e-6) })), W, L, H);
+    const all = [...groups.map(g => ({ z: g.z, g })), ...lamps.map(p => ({ z: p.z, p }))].sort((a, b) => b.z - a.z || (a.p ? 1 : -1));
+    all.forEach(({ z, g, p }) => {
+      const s = cam.at(z);
+      if (p) p.shapes.forEach(([look, list]) => put(items, list.flatMap(d => map(d, p.on ? plane[p.on] : (x, y) => cam.to(x, y, z))), look, s));
+      else {
+        let last = null;
+        g.parts.forEach(q => {
+          const d = map(shift(q.d, g.x, g.k), (x, y) => cam.to(x, y, z)), person = q.look === 'people' || q.look === 'me', color = q.look === 'me' ? 'ink' : s < .52 ? 'far' : 'people';
+          if (last && last.look === q.look && last.w === q.w) { last.layer.d.push(...d); return; }
+          const layer = person ? (q.w ? { d: [...d], stroke: color, m: q.w * g.k * s } : { d: [...d], fill: color }) : { ...LOOKS[q.look], px: LOOKS[q.look].px * Math.max(.5, s), d: [...d] };
+          items.push(layer); last = { look: q.look, w: q.w, layer };
+        });
+      }
+    });
+    const first = groups.find(g => g.first), mouth = first ? cam.to(first.x + first.mouth[0] * first.k, first.mouth[1] * first.k, first.z) : cam.to(W / 2, 1.2, L / 2);
+    return { W, H, L, back, items, mouth, lamps, front: wide, deep: long, cut: [wide > W + .01, long > L + .01], corner: cam.to(W, 0, L), plane };
   }
 
-  window.RoomScene = { scene, layers, voice, fixture, sizeOf, place, setting, BODY, REACH };
+  /* The rings as they are drawn: red while there is too much echo, green when it is under control. time = 0: none */
+  const voice = (s, time, calm, level) => rings(s, time, calm ? 1 : level).map(r => ({ ...r, stroke: calm ? 'calm' : 'echo', px: 1.4, voice: true }));
+  const frame = s => ({ d: rect(0, 0, s.W, s.H), stroke: 'ink', px: 1.6 });
+  /* The whole drawing as one list of paths, back to front */
+  const layers = (s, time = 0, calm = false, level = 1) => [...s.back, ...voice(s, time, calm, level), ...s.items, frame(s)];
+
+  window.RoomScene = { scene, layers, voice, frame, place, LOOKS };
 })();

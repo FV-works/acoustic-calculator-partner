@@ -4,7 +4,16 @@ const A = window.Acoustics, U = window.Units, W = window.Wording, BRAND = window
 function Figures({ calc, on }) {
   return (
     <dl className={`figures n${on ? 4 : 3}`}>
-      {W.figures(calc, on, U).map(([value, label, text]) => <div key={label}><dt>{label}</dt><dd><b>{value}</b><span>{text}</span></dd></div>)}
+      {W.figures(calc, on, U).map(f => (
+        <div key={f.label}>
+          <dt>{f.label}</dt>
+          <dd>
+            <b>{f.value}</b>
+            {f.bars && <span className="bars">{f.bars.map(([name, share, text]) => <span key={name}><em>{name}</em><i style={{ '--share': share }}></i><b>{text}</b></span>)}</span>}
+            <span>{f.text}</span>
+          </dd>
+        </div>
+      ))}
     </dl>
   );
 }
